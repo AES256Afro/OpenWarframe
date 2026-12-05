@@ -5,7 +5,8 @@
 OpenWarframe is a free Windows and macOS app for Warframe players. It reads your account and shows what
 you own, what you are missing, and where to get it. You can keep it open next to the game.
 
-The screenshots below show a real account (MR 24, PC).
+The screenshots below show a real account (MR 24, PC). They were taken before the build
+suggestions were added, so the item details look a little different today.
 
 ## What it does
 

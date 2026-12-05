@@ -43,7 +43,8 @@ Principles the code keeps to:
 | --- | --- |
 | `config.py` | `Settings` and the on-disk layout (below); a TOML writer that escapes values; moves pre-0.5 data into per-account folders. |
 | `http.py` | `CachedClient`: on-disk cache with ETag/max-age, atomic writes, retries, 429 handling, stale copies when offline. |
-| `fsutil.py`, `logsafe.py`, `logs.py` | Atomic writes; masking the session key in logs; the rotating log file and crash capture. |
+| `fsutil.py`, `logsafe.py`, `logs.py` | Atomic writes (with retries while Windows holds a file open); masking the session key and account ids in logs; the rotating log file and crash capture. |
+| `printing.py` | Prints HTML pages (guide, dashboard, brief) to PDF with a Chromium browser already on the machine, run headless. |
 | `sources/static/` | Public Export (LZMA index), export-plus (fetched at a pinned commit), WFCD drops, warframe.market items and prices. |
 | `sources/account/` | `profile.py` (public profile per platform), `session.py` (Windows-only, opt-in read of the game session to download the inventory). |
 | `codex/` | `schema.py`, `build.py` (loaders, name resolution, drift warning), `queries.py` (`Codex`: sources, trees), `recipes.py` (`RecipeGraph`), `names.py`. |
@@ -52,8 +53,9 @@ Principles the code keeps to:
 | `report/` | `build.py` turns a snapshot (+ inventory) into a `Report`; `model.py` is its pydantic schema, published as `docs/schema/account.schema.json`. |
 | `exports/` | One module per format, all rendering the same `Report`; `run.py` runs them and reports per-format failures. |
 | `guide/` | The mastery planner (`mastery.py`) over the curated knowledge base in `kb/` (`kb.py`, with staleness checks), and its HTML/PDF/Word output. |
-| `app/` | `server.py` (local HTTP server, 127.0.0.1 only, Host/Origin checks, CSP), `data.py` (everything the page shows), `farm.py`, `extras.py`, `live.py`, `rewards.py` (reward watcher thread), `window.py` (WebView2/WKWebView window and pop-out), `static/` (the page). |
+| `app/` | `server.py` (local HTTP server, 127.0.0.1 only, Host/Origin checks, CSP), `data.py` (everything the page shows), `farm.py`, `extras.py`, `live.py`, `rewards.py` (reward watcher thread), `hotkey.py` (Windows system-wide key for the reward helper), `updater.py` (in-app update: download from GitHub releases, SHA-256 check, a swap script that rolls back on failure), `window.py` (WebView2/WKWebView window and pop-out), `static/` (the page). |
 | `live/` | Reward helper pieces: `eelog.py` (log events), `ocr.py` (window lookup, capture, OCR), `match.py` (fuzzy names, squad size, ranking), `reward.py`, `synthetic.py` (drawn test screens), `cli.py`. |
+| `builds/` | Build suggestions for guns and frames (see Builds below). |
 | `cli.py` | The Typer CLI; `main()` turns known failures into a one-line message. |
 
 ## On disk
@@ -62,9 +64,10 @@ Principles the code keeps to:
 <data folder>/                     OPENWARFRAME_HOME, or the OS app-data folder
   config.toml                      platform, account id, a few settings
   app-prefs.json                   goals, ticks, comfort settings, remembered filters, session plan
+  app-prefs.bad-<time>.json        a damaged prefs file, kept aside so nothing is lost
   codex.sqlite                     the game database (rebuilt from sources; safe to delete)
   accounts/<account id>/
-    snapshots/<UTC time>.json      profile snapshots (raw + parsed)
+    snapshots/<UTC time>.json      profile snapshots (raw + parsed); newest 30 kept, then one a week
     inventory.json                 the loaded inventory
     profile-checked                touched on every profile fetch
   cache/                           HTTP cache
@@ -72,6 +75,7 @@ Principles the code keeps to:
   logs/openwarframe.log            rotating log (session key masked)
   live/recordings/                 saved reward screens, only when turned on (newest 30)
   backups/                         `openwarframe backup` zips
+  updates/                         the last downloaded update and update.log
 ```
 
 ## The app
@@ -92,6 +96,12 @@ script scope, and tests read the same assembled page.
 | `POST /api/sync`, `/api/account`, `/api/inventory`, `/api/inventory/grab` | Refresh the profile, set or change the account, load an inventory. |
 | `POST /api/prefs` | Save goals, ticks and settings (server-owned settings are kept). |
 | `POST /api/export`, `/api/open-folder` | Exports from the app. |
+| `GET /api/build`, `/api/frame-build` | Gun and frame build suggestions for the item details. |
+| `POST /api/update/install`, `/api/consent/forget` | Install a newer release; take back permission to read the game session. |
+
+The server answers only requests addressed to `127.0.0.1` or `localhost` by name and, for
+anything that reads account data or changes something, only from its own page (Origin).
+Refused requests are logged at most once a minute.
 
 ## Tests and builds
 
@@ -102,8 +112,10 @@ script scope, and tests read the same assembled page.
 
 ## Builds
 
-`builds/` suggests gun builds: `weapons.py` reads a gun's stats, `mods.py` turns mod text into
-numbers and decides what fits, `damage.py` applies the damage formulas, `search.py` picks the 8
-mods. `GET /api/build?id=&target=&owned=&stacks=` serves it to the item details. See
-[BUILDS.md](BUILDS.md).
+`builds/` suggests gun and frame builds: `weapons.py` reads a gun's stats, `mods.py` turns mod
+text into numbers and decides what fits, `damage.py` applies the damage formulas, `search.py`
+picks the 8 mods (with arcanes, rivens and Incarnon forms where they apply; `arcanes.py`,
+`incarnon.py`), and `enemy.py` holds the target armor and health types. `frames.py` builds
+frames: ability stats against survivability, with augments, shards and arcanes. `GET /api/build` and
+`GET /api/frame-build` serve them to the item details. See [BUILDS.md](BUILDS.md).
 

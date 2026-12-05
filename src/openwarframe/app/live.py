@@ -36,6 +36,14 @@ FAST = {"Capture", "Exterminate", "Sabotage", "Rescue", "Spy", "Mobile Defense",
 ALWAYS_VALUABLE = ("Orokin Catalyst", "Orokin Reactor", "Forma", "Exilus", "Riven")
 
 
+def _objs(v) -> list[dict]:
+    """The objects in a world-state list; a missing, null or odd value counts as empty.
+
+    The world state is someone else's JSON: one unexpected value must not blank the Live tab.
+    """
+    return [x for x in v if isinstance(x, dict)] if isinstance(v, list) else []
+
+
 def _ms(v) -> int | None:
     try:
         return int(v["$date"]["$numberLong"])
@@ -358,7 +366,7 @@ def build_live(
         }
 
     fissures = []
-    for f in ws.get("ActiveMissions", []):
+    for f in _objs(ws.get("ActiveMissions")):
         exp = _ms(f.get("Expiry"))
         if exp and exp < now_ms:
             continue
@@ -380,7 +388,7 @@ def build_live(
     fissures.sort(key=lambda x: (-x["useful_relics"], not x["fast"], x["steel_path"], x["minutes_left"] or 0))
 
     storms = []
-    for s in ws.get("VoidStorms", []):
+    for s in _objs(ws.get("VoidStorms")):
         exp = _ms(s.get("Expiry"))
         if exp and exp < now_ms:
             continue
@@ -396,11 +404,11 @@ def build_live(
         )
 
     baro = None
-    for v in ws.get("VoidTraders", []):
+    for v in _objs(ws.get("VoidTraders")):
         start, end = _ms(v.get("Activation")), _ms(v.get("Expiry"))
         here = bool(start and end and start <= now_ms < end)
         stock = []
-        for it in v.get("Manifest") or []:
+        for it in _objs(v.get("Manifest")):
             uid = _store_to_item(it.get("ItemType", ""))
             item = items.get(uid)
             stock.append(
@@ -422,7 +430,7 @@ def build_live(
         break
 
     invasions = []
-    for inv in ws.get("Invasions", []):
+    for inv in _objs(ws.get("Invasions")):
         if inv.get("Completed"):
             continue
         sides = []
@@ -433,7 +441,7 @@ def build_live(
             ("Defender", "DefenderReward", defender_faction),
         ):
             reward = inv.get(key) or {}
-            parts = reward.get("countedItems", []) if isinstance(reward, dict) else []
+            parts = _objs(reward.get("countedItems")) if isinstance(reward, dict) else []
             for r in parts:
                 uid = r.get("ItemType", "")
                 name = names.get(uid) or uid.rsplit("/", 1)[-1]
@@ -455,7 +463,9 @@ def build_live(
         progress = round(50 + 50 * (inv.get("Count") or 0) / goal)
         invasions.append(
             {
-                "id": str((inv.get("_id") or {}).get("$oid", inv.get("Node"))),
+                "id": str(
+                    (inv.get("_id") if isinstance(inv.get("_id"), dict) else {}).get("$oid", inv.get("Node"))
+                ),
                 **place(inv.get("Node", "")),
                 "attacker": (inv.get("Faction") or "").removeprefix("FC_").title(),
                 "defender": (inv.get("DefenderFaction") or "").removeprefix("FC_").title(),

@@ -427,7 +427,7 @@ def inventory_grab(
     s = load_settings()
     if not s.extra.get("session_reader_ok"):
         # --yes never answers this first question: consent has to come from the player
-        console.print(f"[yellow]{RISK_TEXT}[/yellow]", markup=False)
+        console.print(RISK_TEXT, markup=False, style="yellow")
         if not typer.confirm("Continue?", default=False):
             raise typer.Exit(code=1)
         s.extra["session_reader_ok"] = True

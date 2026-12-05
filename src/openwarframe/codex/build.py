@@ -16,6 +16,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 from ..config import Settings
+from ..fsutil import replace
 from ..http import CachedClient
 from ..sources.static.market import MarketItem, fetch_market_items
 from ..sources.static.pe_plus import PlusExport, fetch_plus
@@ -24,6 +25,8 @@ from ..sources.static.wfcd_drops import DropData, fetch_drops
 from .display import vendor_display_name
 from .names import CURRENCY_ITEMS, NameResolver, normalize, strip_decorations, strip_store_prefix
 from .schema import SCHEMA, SCHEMA_VERSION
+
+CODEX_SWAP_WAIT = 90.0  # seconds
 
 log = logging.getLogger(__name__)
 
@@ -806,7 +809,9 @@ def update_codex(settings: Settings, *, force: bool = False) -> BuildReport:
         conn.execute("VACUUM")
     finally:
         conn.close()
-    Path(tmp).replace(settings.codex_path)
+    # a request thread may be reading the old database (the Live tab keeps it open while it
+    # fetches the world state); on Windows that blocks the swap, so wait for it to finish
+    replace(tmp, settings.codex_path, wait=CODEX_SWAP_WAIT)
     after = len(report.unresolved)
     if after > UNRESOLVED_FLOOR and after > UNRESOLVED_JUMP * max(before or 0, 1):
         msg = (

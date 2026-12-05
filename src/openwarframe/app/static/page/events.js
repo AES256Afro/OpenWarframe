@@ -1,7 +1,11 @@
 // Every answer is JSON. A failed request (an HTTP error, or a body with "error") still comes back
 // as an object with .error set, so the caller can say what went wrong; _failed holds the HTTP
 // status. apiOk() turns any of those into a rejection for callers that only need to know it worked.
+// Every change sends the launch token the server put in the page (it refuses changes without it).
+var API_TOKEN=(document.querySelector('meta[name="openwarframe-token"]')||{}).content||"";
 function api(path, opts){
+  opts=opts||{};
+  if(opts.method&&opts.method!=="GET"){ var h=new Headers(opts.headers||{}); h.set("X-OpenWarframe-Token", API_TOKEN); opts=Object.assign({}, opts, {headers:h}); }
   return fetch(path, opts).then(function(r){
     return r.text().then(function(txt){
       var d=null; try{ d=txt?JSON.parse(txt):null; }catch(e){ d=null; }

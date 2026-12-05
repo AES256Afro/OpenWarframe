@@ -110,7 +110,12 @@ def test_server_rejects_other_origins(server):
 
 def test_server_rejects_non_inventory_upload(server):
     base, state = server
-    req = urllib.request.Request(base + "/api/inventory", data=b'{"not": "inventory"}', method="POST")
+    req = urllib.request.Request(
+        base + "/api/inventory",
+        data=b'{"not": "inventory"}',
+        method="POST",
+        headers={"X-OpenWarframe-Token": state.token},
+    )
     with pytest.raises(urllib.error.HTTPError) as err:
         urllib.request.urlopen(req)
     assert err.value.code == 400
@@ -302,7 +307,12 @@ def test_typed_account_id_is_checked_saved_and_fetched(server, monkeypatch: pyte
     monkeypatch.setattr(state, "build", lambda force=False: {"synced": True})
 
     def post(body: dict):
-        req = urllib.request.Request(base + "/api/account", data=json.dumps(body).encode(), method="POST")
+        req = urllib.request.Request(
+            base + "/api/account",
+            data=json.dumps(body).encode(),
+            method="POST",
+            headers={"X-OpenWarframe-Token": state.token},
+        )
         return json.loads(urllib.request.urlopen(req).read())
 
     with pytest.raises(urllib.error.HTTPError) as err:

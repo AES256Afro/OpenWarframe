@@ -78,17 +78,19 @@ class FakeWindows:
         return True
 
 
-def _post(base: str, path: str) -> dict:
-    req = urllib.request.Request(base + path, data=b"", method="POST")
+def _post(base: str, path: str, token: str) -> dict:
+    req = urllib.request.Request(
+        base + path, data=b"", method="POST", headers={"X-OpenWarframe-Token": token}
+    )
     return json.loads(urllib.request.urlopen(req, timeout=5).read())
 
 
 def test_raise_and_popout_use_the_own_window(server):  # noqa: F811
     base, state = server
-    assert _post(base, "/api/raise") == {"native": False}  # browser-window app: nothing to raise
+    assert _post(base, "/api/raise", state.token) == {"native": False}  # browser-window app: nothing to raise
     state.windows = FakeWindows()
-    assert _post(base, "/api/raise") == {"native": True}
-    assert _post(base, "/api/reward/popout") == {"ok": True}
+    assert _post(base, "/api/raise", state.token) == {"native": True}
+    assert _post(base, "/api/reward/popout", state.token) == {"ok": True}
     assert state.windows.raised == 1 and state.windows.popouts == 1
 
 

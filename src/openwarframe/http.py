@@ -10,6 +10,7 @@ Every remote fetch in OpenWarframe goes through :class:`CachedClient` so that
 
 from __future__ import annotations
 
+import contextlib
 import hashlib
 import json
 import logging
@@ -47,6 +48,14 @@ def prune_cache(cache_dir: Path, *, max_age_days: float = PRUNE_AFTER_DAYS, now:
     except OSError:
         return 0
     for p in entries:
+        if p.name.startswith(".") and p.suffix == ".tmp":
+            # left by a write that was killed before it finished (see fsutil); a day is far
+            # longer than any write takes, so an old one is never still in use
+            with contextlib.suppress(OSError):
+                if p.stat().st_mtime < (now if now is not None else time.time()) - 86400:
+                    p.unlink()
+                    removed += 1
+            continue
         if p.suffix not in (".json", ".bin") or len(p.stem) != 64:
             continue  # only our own sha256-named files
         try:

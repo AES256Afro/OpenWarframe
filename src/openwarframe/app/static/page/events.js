@@ -30,7 +30,7 @@ function failed(what){ return function(e){
 function unreachable(){ toast("Could not reach OpenWarframe. Is the app still running?", 10000); }
 
 // typing on a view without a list opens All items (and says so) instead of doing nothing
-var NO_SEARCH={focus:1, overview:1, earn:1, rewards:1};
+var NO_SEARCH={focus:1, overview:1, earn:1, rewards:1, workbench:1};
 var searchTimer=null;
 $("q").oninput=function(){
   var v=this.value;

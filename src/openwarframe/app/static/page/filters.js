@@ -13,7 +13,7 @@ function subViews(label, subs, cur){
 function countBy(rows, k){ var c={}; rows.forEach(function(r){ c[r[k]]=(c[r[k]]||0)+1 }); return c; }
 function renderFilters(){
   var el=$("filters"); var h="";
-  if(VIEW==="overview"||VIEW==="earn"||VIEW==="rewards"){ el.hidden=true; return; }
+  if(VIEW==="overview"||VIEW==="earn"||VIEW==="rewards"||VIEW==="workbench"){ el.hidden=true; return; }
   el.hidden=false;
   var spec=currentSpec();
   if(VIEW==="live"){

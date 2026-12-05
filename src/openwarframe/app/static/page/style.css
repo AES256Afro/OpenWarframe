@@ -212,3 +212,42 @@ th .tiptext{display:none; position:absolute; top:100%; left:8px; z-index:3; widt
 th.num .tiptext{left:auto; right:8px}
 th:hover .tiptext, th:focus-within .tiptext{display:block}
 th.tipoff .tiptext{display:none}
+/* Build workbench: slots on the left, numbers on the right, ranking and compare below */
+.wb{padding:14px 18px 24px; display:grid; gap:12px}
+.wb label{display:inline-flex; gap:6px; align-items:center; font-size:13px; color:var(--muted); margin:0 12px 6px 0}
+.wb select, .wb input[type=text], .wb input[type=number], .wb textarea{background:var(--panel); color:var(--fg); border:1px solid var(--line); border-radius:8px; padding:6px 8px; font:13px var(--body)}
+.wb select:focus-visible, .wb input:focus-visible, .wb textarea:focus-visible, .wb summary:focus-visible, .wb h3:focus-visible{outline:2px solid var(--cyan); outline-offset:2px}
+.wb input[type=number]{width:4.5em}
+.wb input[type=text]{width:16em}
+.wb-bar, .wb-item, .wb-box{background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:12px 14px}
+.wb-actions{display:flex; flex-wrap:wrap; gap:8px; margin-top:4px}
+.wb-goal{margin:0}
+.wb-nj summary{cursor:pointer; color:var(--muted); font-size:13px}
+.wb-nj ul{margin:6px 0; padding-left:1.3em; font-size:13px}
+.wb-parts{display:flex; flex-wrap:wrap; gap:8px}
+.wb-grid{display:grid; grid-template-columns:minmax(0,1.35fr) minmax(0,1fr); gap:12px; align-items:start}
+@media (max-width:1200px){ .wb-grid{grid-template-columns:1fr} }
+.wb-slots, .wb-stats{background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:10px 12px; min-width:0; overflow-x:auto}
+.wb-table{width:100%; font-size:13px; margin-bottom:8px}
+.wb-table caption{text-align:left; font-weight:600; padding:4px 0 6px}
+.wb-table th, .wb-table td{padding:5px 6px; border-bottom:1px solid var(--line); vertical-align:top; text-align:left; position:static; background:none}
+.wb-table thead th{font:600 11px var(--mono); letter-spacing:.06em; text-transform:uppercase; color:var(--muted)}
+.wb-table .num{text-align:right; white-space:nowrap}
+.wb-table select{max-width:100%}
+.wb-slots .wb-table td:nth-child(3){width:100%}
+.wb-why{font-size:12px; margin-top:3px; max-width:34em}
+.wb-act{display:flex; flex-wrap:wrap; gap:4px; margin-top:4px}
+.wb-act .btn{padding:4px 8px; font-size:12px}
+.wb-bad td, .wb-bad th{background:var(--bad-soft)}
+.wb-cur td{background:var(--cyan-soft)}
+.wb-up{color:var(--ok)}
+.wb-down{color:var(--bad)}
+.wb-fs{border:1px solid var(--line); border-radius:10px; margin:10px 0 0; padding:8px 10px}
+.wb-fs legend{font-weight:600; font-size:13px; padding:0 4px}
+.wb-wide{display:flex !important; flex-direction:column; align-items:stretch !important; width:100%}
+.wb-wide textarea{width:100%; font:12.5px var(--mono)}
+.wb-issues{background:var(--warn-soft); border-radius:8px; padding:8px 10px; font-size:13px; margin:8px 0}
+.wb-issues ul{margin:4px 0 0; padding-left:1.3em}
+.wb-tip{background:var(--cyan-soft); border-radius:8px; padding:8px 10px; font-size:13px}
+.wb-hint{margin:0}
+.sr{position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap}

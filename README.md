@@ -143,6 +143,20 @@ against the enemy you pick, calculated from the game data and the current damage
 only your mods if you like. Open a Warframe to get one balanced for the abilities you use.
 [docs/BUILDS.md](docs/BUILDS.md) explains what both count and what they don't yet.
 
+### Build workbench
+
+Theorycraft a whole loadout: pick a Warframe you own and its primary, secondary and melee, then
+put any mod in any slot (or only the mods you own), set ranks and slot polarities, and choose
+the aura, Exilus, arcanes, Archon Shards, Riven and Incarnon. The numbers update with every
+change, with what each edit did: ability Strength, Duration, Range and Efficiency, effective
+health and energy for the frame; time to kill, damage, crit and status for weapons. Pick what
+the build is for (Steel Path survival, fast clears, defense, Eximus, bosses; solo or in a
+squad) and **What fits here?** ranks every mod for a slot by how much it helps that goal, with
+the numbers behind each one. **Suggest for this goal** fills a build from scratch, **Fill empty
+slots** keeps what you placed. Save, name, duplicate and delete builds, compare up to three side
+by side, and share one as text that another player can import. Each goal lists what it can't
+judge. [docs/BUILDS.md](docs/BUILDS.md#build-workbench) has the weights.
+
 ### Relics
 
 Every relic, with how many you own at each refinement, the parts you still need, how many of its

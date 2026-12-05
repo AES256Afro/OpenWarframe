@@ -3,7 +3,7 @@
 What changed in each release, newest first. Releases are on
 [GitHub](https://github.com/AES256Afro/OpenWarframe/releases).
 
-## Unreleased
+## 0.28.0
 
 - **Build workbench.** A new view to theorycraft a Warframe and its weapons slot by slot: any
   mod in any slot (or only the mods you own), ranks, slot polarities with live capacity (matching

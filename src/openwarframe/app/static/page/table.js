@@ -51,11 +51,11 @@ function howtoHtml(h){
   if(h.error) return '<span class="muted">'+esc(h.error)+'</span>';
   var out='';
   (h.notes||[]).forEach(function(n){ out+='<p>'+esc(n)+'</p>'; });
-  if((h.sources||[]).length) out+='<h4 class="howto-h">Get it or its blueprint from</h4>'+howtoList(h.sources, h.more);
+  if((h.sources||[]).length) out+='<h3 class="howto-h">Get it or its blueprint from</h3>'+howtoList(h.sources, h.more);
   var parts=(h.parts||[]).filter(function(p){return p.component});
   var res=(h.parts||[]).filter(function(p){return !p.component});
   if(parts.length){
-    out+='<h4 class="howto-h">Parts</h4>';
+    out+='<h3 class="howto-h">Parts</h3>';
     parts.forEach(function(p){
       out+='<p class="howto-part"><b>'+esc(p.name)+(p.count>1?' ×'+esc(p.count):'')+'</b></p>'
         +(p.sources.length?howtoList(p.sources, p.more):'<p class="muted">Not in any drop table: build or buy it first.</p>');
@@ -71,13 +71,22 @@ function howtoHtml(h){
 function renderTable(){
   var spec=currentSpec(), rows=sorted(filtered()), s=SORT[VIEW]||{};
   if(!rows.length){ $("view").innerHTML='<div class="empty">'+emptyText(spec)+'</div>'; return rows; }
-  var h='<table class="grid"><thead><tr>'+spec.cols.map(function(c){ var srt=s.k===c.k?(s.dir>0?"ascending":"descending"):"none";
-    return '<th aria-sort="'+srt+'"'+(c.cls==="num"?' class="num"':'')+'><button type="button" data-k="'+c.k+'"'+(c.tip?' title="'+esc(c.tip)+'"':'')+'>'+esc(c.l)+'</button></th>'; }).join("")+'</tr></thead><tbody>';
+  // a column with a tip says so (?), and the tip shows while its header has focus or the pointer
+  // (aria-describedby reads it out); Esc hides it
+  var h='<h2 class="sr-only">'+esc((VIEWS.find(function(x){return x.id===VIEW})||{label:"List"}).label)+' list</h2><table class="grid"><thead><tr>'+spec.cols.map(function(c){ var srt=s.k===c.k?(s.dir>0?"ascending":"descending"):"none";
+    var tip=c.tip?' aria-describedby="tip-'+esc(c.k)+'"':'';
+    return '<th aria-sort="'+srt+'"'+(c.cls==="num"?' class="num"':'')+'><button type="button" data-k="'+c.k+'"'+tip+'>'+esc(c.l)+(c.tip?'<span class="tipmark" aria-hidden="true">?</span>':'')+'</button>'
+      +(c.tip?'<span class="tiptext" id="tip-'+esc(c.k)+'" role="tooltip">'+esc(c.tip)+'</span>':'')+'</th>'; }).join("")+'</tr></thead><tbody>';
   var max=Math.min(rows.length, ROW_CAP);
+  // the row opens with a real button in its name cell (keyboard, screen readers); a click
+  // anywhere on the row still does the same for the mouse
+  var nameCol=spec.cols.findIndex(function(c){return c.cls==="name"}); if(nameCol<0) nameCol=0;
   for(var i=0;i<max;i++){
-    var r=rows[i];
-    h+='<tr data-i="'+esc(r.id)+'" tabindex="0" aria-expanded="'+(!!OPEN[r.id])+'">'+spec.cols.map(function(c){ var v=r[c.k]; return '<td class="'+(c.cls||"")+'">'+(c.fmt?c.fmt(v,r):esc(v==null?"":v))+'</td>'; }).join("")+'</tr>';
-    if(OPEN[r.id]) h+='<tr class="detail"><td colspan="'+spec.cols.length+'">'+detailHtml(spec,r)+'</td></tr>';
+    var r=rows[i], open=!!OPEN[r.id];
+    h+='<tr data-i="'+esc(r.id)+'">'+spec.cols.map(function(c,j){ var v=r[c.k], cell=c.fmt?c.fmt(v,r):esc(v==null?"":v);
+      if(j===nameCol) cell='<button type="button" class="rowbtn" data-row="'+esc(r.id)+'" aria-expanded="'+open+'"'+(open?' aria-controls="det-'+i+'"':'')+'>'+cell+'</button>';
+      return '<td class="'+(c.cls||"")+'">'+cell+'</td>'; }).join("")+'</tr>';
+    if(open) h+='<tr class="detail" id="det-'+i+'"><td colspan="'+spec.cols.length+'">'+detailHtml(spec,r)+'</td></tr>';
     if(OPEN[r.id]&&spec.key==="items") setTimeout(loadHowto.bind(null, r.id), 0);
   }
   h+='</tbody></table>';
@@ -99,10 +108,14 @@ function onTableClick(e){
   if(t.closest(".buildbox")) return;  // the build panel's own controls
   var tr=t.closest("tbody tr[data-i]"); if(tr) toggleRow(tr);
 }
+// Rows open through their button (Enter and Space work natively). Esc hides a column tip.
 function onTableKey(e){
-  var tr=e.target; if(!tr.matches||!tr.matches("table.grid tbody tr[data-i]")) return;
-  if(e.key==="Enter"||e.key===" "){ e.preventDefault(); toggleRow(tr); }
+  var th=e.target.closest&&e.target.closest("table.grid th");
+  if(th&&e.key==="Escape"&&th.querySelector(".tiptext")&&!th.classList.contains("tipoff")){ e.preventDefault(); th.classList.add("tipoff"); }
 }
+function onTipLeave(e){ var t=e.target; if(t.matches&&t.matches("table.grid th")) t.classList.remove("tipoff"); else if(e.type==="focusout"&&t.closest&&t.closest("table.grid th")) t.closest("th").classList.remove("tipoff"); }
+$("view").addEventListener("focusout", onTipLeave);
+$("view").addEventListener("mouseleave", onTipLeave, true);
 $("view").addEventListener("click", onTableClick);
 $("view").addEventListener("keydown", onTableKey);
 function emptyText(spec){

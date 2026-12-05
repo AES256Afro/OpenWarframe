@@ -5,6 +5,11 @@ function chipGroup(label, field, values, counts){
   values.forEach(function(v){ h+='<button class="chip" type="button" data-f="'+field+'" data-v="'+esc(v)+'" aria-pressed="'+(F[field]===v)+'">'+esc(v)+(counts?'<span class="c">'+(counts[v]||0)+'</span>':"")+'</button>'; });
   return h;
 }
+// Sub-views (Live: Fissures, Storms…; What to farm: Missions, Finish…) switch what the view
+// shows: a segmented control, so they don't look like the filter chips next to them.
+function subViews(label, subs, cur){
+  return '<span class="seg subs" role="group" aria-label="'+esc(label)+'">'+subs.map(function(s){return '<button type="button" data-sub="'+s[0]+'" aria-pressed="'+(cur===s[0])+'">'+esc(s[1])+'</button>'}).join("")+'</span>';
+}
 function countBy(rows, k){ var c={}; rows.forEach(function(r){ c[r[k]]=(c[r[k]]||0)+1 }); return c; }
 function renderFilters(){
   var el=$("filters"); var h="";
@@ -13,7 +18,7 @@ function renderFilters(){
   var spec=currentSpec();
   if(VIEW==="live"){
     var lsubs=[["fissures","Fissures"],["storms","Void storms"],["invasions","Invasions"],["baro","Baro"],["weekly","This week"],["varzia","Varzia"]];
-    h+=lsubs.map(function(s){return '<button class="chip" type="button" data-sub="'+s[0]+'" aria-pressed="'+(liveSub()===s[0])+'">'+s[1]+'</button>'}).join("");
+    h+=subViews("Show on Live", lsubs, liveSub());
     if(spec.key==="fissures"){
       h+=chipGroup("Tier","tier",["Lith","Meso","Neo","Axi","Requiem","Omnia"],countBy(spec.rows,"tier"));
       h+='<label><input type="checkbox" id="fuse"'+(F._use?" checked":"")+'> Only where my relics help</label>';
@@ -25,7 +30,7 @@ function renderFilters(){
     h+='<button class="btn" type="button" id="liverefresh">Refresh</button>';
   } else if(VIEW==="farm"){
     var subs=[["missions","Missions to run"],["finish","Finish an item"],["crack","Relics to crack"]];
-    h+=subs.map(function(s){return '<button class="chip" type="button" data-sub="'+s[0]+'" aria-pressed="'+(farmSub()===s[0])+'">'+s[1]+'</button>'}).join("");
+    h+=subViews("Show in What to farm", subs, farmSub());
     if(spec.key==="missions"){
       var kinds=Object.keys(countBy(spec.rows,"mission")).sort();
       h+='<label>Mission <select id="fmis"><option value="">All</option>'+kinds.map(function(c){return '<option'+(F.mission===c?" selected":"")+'>'+esc(c)+'</option>'}).join("")+'</select></label>';
@@ -49,18 +54,18 @@ function renderFilters(){
     h+='<label><input type="checkbox" id="fneed"'+(F._need?" checked":"")+'> Only relics with parts I need</label>';
     h+='<label><input type="checkbox" id="ffarm"'+(F._farm?" checked":"")+'> Only farmable</label>';
     h+='<label><input type="checkbox" id="fvault"'+(F._vault?" checked":"")+'> Only relics with vaulted gear</label>';
-    h+='<button class="btn" type="button" id="prices">Check market prices</button>';
+    h+='<button class="btn" type="button" id="prices" data-busy="prices">Check market prices</button>';
     if(DATA.meta.inventory) h+='<label><input type="checkbox" id="fown"'+(F._own?" checked":"")+'> Only relics I own</label>';
   } else if(spec.key==="sell"){
     h+='<label><input type="checkbox" id="fspare"'+(F._spare?" checked":"")+'> Only spares</label>';
-    h+='<button class="btn" type="button" id="prices">Check market prices</button>';
+    h+='<button class="btn" type="button" id="prices" data-busy="prices">Check market prices</button>';
     var tot=spec.rows.filter(function(r){return r.spare}).reduce(function(a,r){return a+r.ducats_total},0);
     h+='<span class="muted">Spares are worth <b>'+tot.toLocaleString()+'</b> ducats at Baro. Best says where each part is worth more: Baro when it gives 10 or more ducats per platinum, otherwise the market.</span>';
   } else if(spec.key==="mods"){
     h+=chipGroup("Type", "category", Object.keys(countBy(spec.rows,"category")).sort(), countBy(spec.rows,"category"));
     h+='<label><input type="checkbox" id="fspare"'+(F._spare?" checked":"")+'> Only spares</label>';
     h+='<label><input type="checkbox" id="frare"'+(F._rare?" checked":"")+'> Only rare and legendary</label>';
-    h+='<button class="btn" type="button" id="prices">Check market prices</button>';
+    h+='<button class="btn" type="button" id="prices" data-busy="prices">Check market prices</button>';
   } else if(spec.key==="resources"){
     h+='<label><input type="checkbox" id="fshort"'+(F._short?" checked":"")+'> Only what I am short of</label>';
   } else if(spec.key==="blueprints"){

@@ -48,7 +48,7 @@ function savePrefs(){
   if(!PREFS_LOADED) return;  // a save before /api/prefs answers would wipe goals and ticks
   // keep only this and last period's ticks
   var keep={}; var dk=dayKey(), wk=weekKey(); Object.keys(PREFS.checks||{}).forEach(function(k){ if(k===dk||k===wk) keep[k]=PREFS.checks[k]; }); PREFS.checks=keep;
-  api("/api/prefs",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(PREFS)}).catch(function(){ toast("Could not save. Is OpenWarframe still running?"); });
+  apiOk("/api/prefs",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(PREFS)}).catch(failed("Could not save your change."));
 }
 // Goals: PREFS.goals is the ordered list of item ids (as before). Finished ones move to
 // PREFS.settings.goals_done, so older versions still read the list.
@@ -62,6 +62,14 @@ function moveGoal(id, by){ var g=PREFS.goals||[], i=g.indexOf(id), j=i+by; if(i<
 function goalDone(id){ PREFS.goals=(PREFS.goals||[]).filter(function(g){return g!==id}); PREFS.settings=PREFS.settings||{};
   PREFS.settings.goals_done=goalsDone().filter(function(g){return g!==id}).concat([id]); savePrefs(); renderAll();
   toast("Goal done. Nice work.", 0, {label:"Undo", run:function(){ PREFS.settings.goals_done=goalsDone().filter(function(g){return g!==id}); PREFS.goals.push(id); savePrefs(); renderAll(); }}); }
+// After Done or Remove the goal's row is gone: focus the same button on the next goal (or the
+// one before), else the Goals heading, so keyboard focus is never dropped to the page.
+function focusNextGoal(gid, attr, list){
+  var i=list.indexOf(gid), next=i<0?null:(i+1<list.length?list[i+1]:(i>0?list[i-1]:null));
+  return function(){ var el=next!=null?document.querySelector('['+attr+'="'+CSS.escape(next)+'"]'):null;
+    if(el&&el.offsetParent) el.focus(); else if($("goals-h")) $("goals-h").focus(); };
+}
+var GOALS_DONE_OPEN=false;
 function forgetDone(id){ PREFS.settings=PREFS.settings||{}; PREFS.settings.goals_done=goalsDone().filter(function(g){return g!==id}); savePrefs(); renderAll(); }
 // "Show me" on a goal or a one-piece-away idea opens that item's card in Finish an item
 function showMe(s){ if(s.item) openView("farm", {sub:"finish", id:s.item}, true); else openView(s.go); }
@@ -171,8 +179,11 @@ function sessionTimeCheck(){
 }
 function applySettings(){
   var s=PREFS.settings||{}, root=document.documentElement;
-  document.body.style.zoom=s.zoom||1;
-  document.body.classList.toggle("big-text", (s.zoom||1)>=1.5);  // zoom doubles the sidebar too
+  // Text size zooms the page. From 150% the window is too short for a fixed toolbar over a
+  // scrolling table, so the whole page scrolls instead (style.css, .big-text).
+  var z=s.zoom||1;
+  document.body.style.zoom=z; root.style.setProperty("--z", String(z));
+  document.body.classList.toggle("big-text", z>=1.5); root.classList.toggle("big-text", z>=1.5);
   root.classList.toggle("hc", !!s.contrast);
   root.classList.toggle("calm", !!s.calm);
 }
@@ -182,7 +193,7 @@ function renderFocus(){
   var list=suggestions(), s=list[0], f=DATA.farm||{};
   var h='<div class="focus">';
   if(s){
-    h+='<div class="big"><div class="eyebrow" style="font:600 11px var(--mono);letter-spacing:.14em;color:var(--gold)">DO THIS NOW</div><div class="what">'+esc(s.what)+'</div>';
+    h+='<div class="big"><h2 class="eyebrow" style="font:600 11px var(--mono);letter-spacing:.14em;color:var(--gold);margin:0">DO THIS NOW</h2><div class="what">'+esc(s.what)+'</div>';
     h+='<div class="why">'+esc(s.why)+'</div><div class="meta"><span>Where: <b>'+esc(s.where||"-")+'</b></span><span>About '+s.m+' min</span><span>'+(list.length-1)+' more ideas after this</span></div>';
     h+='<div class="acts"><button class="btn primary" type="button" id="fx-done">Done, next</button><button class="btn" type="button" id="fx-skip">Not now</button><button class="btn" type="button" id="fx-tired">'+(EASY?'Back to the usual order':'I\'m tired, give me something easy')+'</button>'+(s.go?'<button class="btn" type="button" id="fx-go">Show me</button>':'')+'</div></div>';
   } else h+='<div class="big"><div class="what">You are all caught up for today.</div><div class="why">Pick a goal below, or open What to farm for more ideas.</div></div>';
@@ -200,7 +211,7 @@ function renderFocus(){
   h+='</div>';
   // goals
   var mr=DATA.meta, mrPct=mr.next?Math.min(100,Math.round(100*mr.estimate/mr.next)):0;
-  h+='<div class="box"><h2>Goals <span class="muted">Add more from Finish an item or any item\'s details</span></h2>';
+  h+='<div class="box"><h2 id="goals-h" tabindex="-1">Goals <span class="muted">Add more from Finish an item or any item\'s details</span></h2>';
   h+='<div class="goal"><b>Reach MR '+(mr.mr+1)+'</b><div class="bar"><i style="width:'+mrPct+'%"></i></div><span class="muted">≈'+(mr.estimate||0).toLocaleString()+' of '+(mr.next||0).toLocaleString()+' mastery</span></div>';
   var goals=activeGoals(), done=goalsDone();
   askNames(goals.concat(done).filter(function(g){ return !(f.finish||[]).some(function(x){return x.id===g}); }));
@@ -212,7 +223,7 @@ function renderFocus(){
     var have=c.total-c.missing, pct=c.total?Math.round(100*have/c.total):0;
     h+='<div class="goal"><b>Build '+esc(c.name)+'</b><div class="bar"><i style="width:'+pct+'%"></i></div><span class="muted">'+have+' of '+c.total+' pieces'+(c.missing?'':' · ready to build')+'</span>'+acts+'</div>'; });
   if(!goals.length) h+='<p class="muted">No item goals yet. On any card in Finish an item, click Make this my goal, or open an item in All items and click Add to goals.</p>';
-  if(done.length) h+='<details><summary class="muted">Done <span>'+done.length+'</span></summary>'+done.map(function(gid){ return '<div class="goal done"><b>'+esc(goalName(gid))+'</b><span class="acts"><button class="btn" type="button" data-gforget="'+esc(gid)+'">Remove</button></span></div>'; }).join('')+'</details>';
+  if(done.length) h+='<details id="goals-done"'+(GOALS_DONE_OPEN?' open':'')+'><summary class="muted">Done <span>'+done.length+'</span></summary>'+done.map(function(gid){ return '<div class="goal done"><b>'+esc(goalName(gid))+'</b><span class="acts"><button class="btn" type="button" data-gforget="'+esc(gid)+'">Remove</button></span></div>'; }).join('')+'</details>';
   h+='</div>';
   // checklists
   var lst=function(title,items,key,weekly){ var vis=items.filter(function(x){return !hiddenRoutine(x.id) && !lockedRoutine(x)}); var done=vis.filter(function(x){return checked(key,x.id)}).length;
@@ -254,15 +265,16 @@ function renderFocus(){
     else if(b.checked) skip(it.id, true);  // ticked here: the big card moves on too
     saveSession(); renderAll(); }; });
   $("view").querySelectorAll("[data-ck]").forEach(function(b){ b.onchange=function(){ var p=b.dataset.ck.split(":"); setCheck(p[0],p[1],b.checked); renderAll(); }; });
-  $("view").querySelectorAll("[data-ungoal]").forEach(function(b){ b.onclick=function(){ toggleGoal(b.dataset.ungoal); }; });
+  $("view").querySelectorAll("[data-ungoal]").forEach(function(b){ b.onclick=function(){ var go=focusNextGoal(b.dataset.ungoal,"data-ungoal",activeGoals()); toggleGoal(b.dataset.ungoal); go(); }; });
   $("view").querySelectorAll("[data-gup]").forEach(function(b){ b.onclick=function(){ moveGoal(b.dataset.gup,-1); }; });
   $("view").querySelectorAll("[data-gdown]").forEach(function(b){ b.onclick=function(){ moveGoal(b.dataset.gdown,1); }; });
-  $("view").querySelectorAll("[data-gdone]").forEach(function(b){ b.onclick=function(){ goalDone(b.dataset.gdone); }; });
-  $("view").querySelectorAll("[data-gforget]").forEach(function(b){ b.onclick=function(){ forgetDone(b.dataset.gforget); }; });
+  $("view").querySelectorAll("[data-gdone]").forEach(function(b){ b.onclick=function(){ var go=focusNextGoal(b.dataset.gdone,"data-gdone",activeGoals()); goalDone(b.dataset.gdone); go(); }; });
+  $("view").querySelectorAll("[data-gforget]").forEach(function(b){ b.onclick=function(){ var go=focusNextGoal(b.dataset.gforget,"data-gforget",goalsDone()); forgetDone(b.dataset.gforget); go(); }; });
+  var gd=$("goals-done"); if(gd) gd.ontoggle=function(){ GOALS_DONE_OPEN=gd.open; };
   $("view").querySelectorAll("[data-zoom]").forEach(function(b){ b.onclick=function(){ setSetting("zoom", +b.dataset.zoom); }; });
   $("view").querySelectorAll("[data-hide]").forEach(function(b){ b.onchange=function(){ var hd=((PREFS.settings||{}).hide||[]).filter(function(x){return x!==b.dataset.hide}); if(b.checked) hd.push(b.dataset.hide); setSetting("hide",hd); }; });
   if($("st-account")) $("st-account").onclick=function(){ renderSetup({error:"Type the account ID to switch to. Your current account stays saved, so you can switch back the same way.", setup:true, has_account:false, switching:true}); };
-  if($("st-consent")) $("st-consent").onclick=function(){ api("/api/consent/forget",{method:"POST"}).then(function(){ DATA.meta.session_ok=false; renderAll(); toast("Permission taken back. The app will ask before reading the game again."); }).catch(function(){ toast("Could not reach OpenWarframe. Is the app still running?"); }); };
+  if($("st-consent")) $("st-consent").onclick=function(){ apiOk("/api/consent/forget",{method:"POST"}).then(function(){ DATA.meta.session_ok=false; renderAll(); toast("Permission taken back. The app will ask before reading the game again."); }).catch(failed("Could not take the permission back.")); };
   var bind2=function(id,k,fn){ var e=$(id); if(e) e.onchange=function(){ setSetting(k, fn(e.checked)); }; };
   bind2("st-contrast","contrast",function(v){return v}); bind2("st-calm","calm",function(v){return v});
   var sn=$("st-names"); if(sn) sn.onchange=function(){ var lang=this.value; toast("Getting item names…", 60000);

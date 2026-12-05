@@ -33,9 +33,9 @@ function buildPanel(r){
     +incPanel(r.id)
     +'<label class="rivenin">Your Riven, one stat per line as shown on the maxed mod <textarea rows="4" data-briven="'+esc(r.id)+'" placeholder="+152.3% Critical Chance&#10;+98.1% Multishot&#10;+120% Toxin&#10;-45% Zoom">'+esc(rivenOf(r.id).text)+'</textarea></label>'
     +'<label>Riven drain <input type="number" min="8" max="26" step="1" data-brdrain="'+esc(r.id)+'" value="'+esc(rivenOf(r.id).drain)+'"></label>'
-    +'<button class="btn" type="button" data-build="'+esc(r.id)+'">'+(BUILD[buildKey(r.id)]?'Build again':'Suggest a build')+'</button>'
+    +'<button class="btn" type="button" data-build="'+esc(r.id)+'" data-busy="build:'+esc(r.id)+'">'+(BUILD[buildKey(r.id)]?'Build again':'Suggest a build')+'</button>'
     +'<button class="btn" type="button" data-wbopen="'+esc(r.id)+'">Open in the build workbench</button></div>';
-  h+='<div class="buildout" data-buildout="'+esc(r.id)+'">'+(BUILD[buildKey(r.id)]?buildHtml(BUILD[buildKey(r.id)]):(inv?'':'<p class="muted">Without an inventory the build may use mods you don\'t have; load your inventory to limit it to yours.</p>'))+'</div></div>';
+  h+='<div class="buildout" data-buildout="'+esc(r.id)+'">'+(BUSY["build:"+r.id]?WORKING:BUILD[buildKey(r.id)]?buildHtml(BUILD[buildKey(r.id)]):(inv?'':'<p class="muted">Without an inventory the build may use mods you don\'t have; load your inventory to limit it to yours.</p>'))+'</div></div>';
   return h;
 }
 // Incarnon controls: known once a build of this weapon has come back
@@ -94,11 +94,13 @@ function buildHtml(b){
   if(b.notes&&b.notes.length) h+='<ul class="muted buildnotes">'+b.notes.map(function(n){return '<li>'+esc(n)+'</li>'}).join('')+'</ul>';
   return h;
 }
+var WORKING='<p class="muted" role="status">Working out the best mods…</p>';
 function runBuild(id){
+  if(BUSY["build:"+id]) return;
   var k=buildKey(id);
-  [].forEach.call(document.querySelectorAll("[data-buildout]"), function(el){ if(el.getAttribute("data-buildout")===id) el.innerHTML='<p class="muted">Working out the best mods…</p>'; });
+  [].forEach.call(document.querySelectorAll("[data-buildout]"), function(el){ if(el.getAttribute("data-buildout")===id) el.innerHTML=WORKING; });
   var q="/api/build?id="+encodeURIComponent(id)+"&target="+encodeURIComponent(BUILD_OPTS.target)+"&owned="+(BUILD_OPTS.owned&&DATA.meta.inventory?1:0)+"&stacks="+(BUILD_OPTS.stacks?1:0)+"&level="+encodeURIComponent(BUILD_OPTS.level)+"&stripped="+(BUILD_OPTS.stripped?1:0)+"&combo="+encodeURIComponent(BUILD_OPTS.combo)+"&xstatus="+encodeURIComponent(BUILD_OPTS.xstatus)+"&attack="+encodeURIComponent(BUILD_OPTS.attack)+"&arcane="+encodeURIComponent(BUILD_ARC[id]||"")+"&aim="+encodeURIComponent(BUILD_OPTS.aim)+"&riven="+encodeURIComponent(rivenOf(id).text)+"&rdrain="+encodeURIComponent(rivenOf(id).drain)+"&incarnon="+encodeURIComponent(incOf(id).mode)+"&perks="+encodeURIComponent(incPerks(id));
-  api(q).then(function(b){ BUILD[k]=b; if(b.arcane_options) BUILD_ARC_OPTS[id]=b.arcane_options; if(b.incarnon) BUILD_INC_OPTS[id]=b.incarnon; redrawTable(); }).catch(function(){ BUILD[k]={error:"Could not work that out. Is OpenWarframe still running?"}; redrawTable(); });
+  whileBusy("build:"+id, function(){ return api(q); }).then(function(b){ BUILD[k]=b; if(b.arcane_options) BUILD_ARC_OPTS[id]=b.arcane_options; if(b.incarnon) BUILD_INC_OPTS[id]=b.incarnon; redrawTable(); }).catch(function(){ BUILD[k]={error:"Could not work that out. Is OpenWarframe still running?"}; redrawTable(); });
 }
 function onBuildEvent(e){
   var t=e.target; if(!t.closest) return;
@@ -148,9 +150,9 @@ function frameBuildPanel(r){
   h+='<label>Archon Shards <select data-fopt="shards"><option value="none"'+(FOPTS.shards==="none"?' selected':'')+'>None</option><option value="regular"'+(FOPTS.shards==="regular"?' selected':'')+'>5 shards</option><option value="tauforged"'+(FOPTS.shards==="tauforged"?' selected':'')+'>5 Tauforged</option></select></label>';
   h+='<label>Survivability <select data-fopt="surv"><option value="none"'+(FOPTS.surv==="none"?' selected':'')+'>Not needed</option><option value="some"'+(FOPTS.surv==="some"?' selected':'')+'>Some</option><option value="tanky"'+(FOPTS.surv==="tanky"?' selected':'')+'>A lot</option></select></label>'
     +(inv?'<label><input type="checkbox" data-bopt="owned"'+(BUILD_OPTS.owned?' checked':'')+'> Only mods I own</label>':'')
-    +'<button class="btn" type="button" data-fbuild="'+esc(r.id)+'">'+(b?'Build again':'Suggest a build')+'</button>'
+    +'<button class="btn" type="button" data-fbuild="'+esc(r.id)+'" data-busy="fbuild:'+esc(r.id)+'">'+(b?'Build again':'Suggest a build')+'</button>'
     +'<button class="btn" type="button" data-wbopen="'+esc(r.id)+'">Open in the build workbench</button></div>';
-  h+='<div class="buildout">'+(b?frameBuildHtml(b):'')+'</div></div>';
+  h+='<div class="buildout" data-fbuildout="'+esc(r.id)+'">'+(BUSY["fbuild:"+r.id]?WORKING:b?frameBuildHtml(b):'')+'</div></div>';
   return h;
 }
 function frameBuildHtml(b){
@@ -178,7 +180,9 @@ function runFrameBuild(id){
   var q=(arcs.length?"&arcanes="+arcs.map(encodeURIComponent).join(","):"");
   q="/api/frame-build?id="+encodeURIComponent(id)+q+"&surv="+encodeURIComponent(FOPTS.surv)+"&shards="+encodeURIComponent(FOPTS.shards)+"&owned="+(BUILD_OPTS.owned&&DATA.meta.inventory?1:0)+(keys.length?"&abilities="+keys.join(","):"")+(augs.length?"&augments="+augs.map(encodeURIComponent).join(","):"");
   var k=fKey(id);
-  api(q).then(function(b){ FBUILD[k]=b; FBUILD["shown:"+id]=b; if(!b.error) FBUILD["last:"+id]=b; redrawTable(); }).catch(function(){ FBUILD[k]={error:"Could not work that out. Is OpenWarframe still running?"}; redrawTable(); });
+  if(BUSY["fbuild:"+id]) return;
+  [].forEach.call(document.querySelectorAll("[data-fbuildout]"), function(el){ if(el.getAttribute("data-fbuildout")===id) el.innerHTML=WORKING; });
+  whileBusy("fbuild:"+id, function(){ return api(q); }).then(function(b){ FBUILD[k]=b; FBUILD["shown:"+id]=b; if(!b.error) FBUILD["last:"+id]=b; redrawTable(); }).catch(function(){ FBUILD[k]={error:"Could not work that out. Is OpenWarframe still running?"}; redrawTable(); });
 }
 function onFrameBuildEvent(e){
   var t=e.target; if(!t.closest) return;

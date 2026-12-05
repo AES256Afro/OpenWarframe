@@ -1,4 +1,27 @@
-function api(path, opts){ return fetch(path, opts).then(function(r){ return r.json(); }); }
+// Every answer is JSON. A failed request (an HTTP error, or a body with "error") still comes back
+// as an object with .error set, so the caller can say what went wrong; _failed holds the HTTP
+// status. apiOk() turns any of those into a rejection for callers that only need to know it worked.
+function api(path, opts){
+  return fetch(path, opts).then(function(r){
+    return r.text().then(function(txt){
+      var d=null; try{ d=txt?JSON.parse(txt):null; }catch(e){ d=null; }
+      if(r.ok&&d!==null) return d;
+      if(r.ok) throw new Error("The answer from OpenWarframe could not be read.");
+      if(!d||typeof d!=="object"||Array.isArray(d)) d={};
+      if(!d.error) d.error="OpenWarframe could not do that (error "+r.status+").";
+      try{ Object.defineProperty(d, "_failed", {value:r.status}); }catch(e){}
+      return d;
+    });
+  });
+}
+function apiOk(path, opts){ return api(path, opts).then(function(d){ if(d&&d.error){ var e=new Error(d.error); e.server=true; throw e; } return d; }); }
+// Raw exception text from the server is not for players: pass on only a plain sentence.
+function plainMsg(s){ s=String(s==null?"":s);
+  return s.length<=240 && /^[A-Z][^\n]*[.!?]$/.test(s) && !/(Errno|Error\b|Exception|Traceback|https?:\/\/|ConnectionPool|Max retries|\bSSL\b|\w\(\w*=)/.test(s)?s:""; }
+// a .catch() handler: what failed, then the server's reason if it is readable
+function failed(what){ return function(e){
+  var why=e&&e.server?plainMsg(e.message):"Is OpenWarframe still running?";
+  toast(what+(why?" "+why:""), 10000); }; }
 // for things the player clicked: say so when the app can't be reached instead of doing nothing
 function unreachable(){ toast("Could not reach OpenWarframe. Is the app still running?", 10000); }
 
@@ -14,7 +37,7 @@ $("q").oninput=function(){
     renderAll();
   }, 150);
 };
-$("refresh").onclick=function(){ toast("Fetching your profile…", 20000); api("/api/sync",{method:"POST"}).then(function(d){
+$("refresh").onclick=function(){ whileBusy("refresh", function(){ toast("Fetching your profile…", 20000); return api("/api/sync",{method:"POST"}); }).then(function(d){
   // a failed refresh keeps what is on screen: only the very first load has nothing to keep
   if(d.error&&!d.setup&&DATA&&!DATA.error){ toast(d.error, 10000); return; }
   load(d); toast(d.error?d.error:"Profile refreshed"); }).catch(unreachable); };
@@ -22,10 +45,10 @@ $("loadinv").onclick=function(){ $("invfile").click(); };
 $("export").onclick=exportAccount;
 $("updatedata").onclick=updateGameData;
 function grab(accept){
-  toast("Reading the game session and downloading your inventory…", 60000);
-  api("/api/inventory/grab",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({accept:accept===true})})
+  whileBusy("grab", function(){ toast("Reading the game session and downloading your inventory…", 60000);
+    return api("/api/inventory/grab",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({accept:accept===true})}); })
     .then(function(d){
-      if(d.needs_consent){ $("toast").hidden=true; $("risktext").textContent=d.risk; $("consent").showModal(); return; }
+      if(d.needs_consent){ hideToast(); $("risktext").textContent=d.risk; $("consent").showModal(); return; }
       if(d.error){ toast(d.error,10000); return; }
       load(d); toast("Inventory loaded from the game");
     }).catch(unreachable);
@@ -61,11 +84,13 @@ window.addEventListener("drop",function(e){
   e.preventDefault();
   var f=e.dataTransfer.files[0]; if(f) sendInventory(f);
 });
+// One CSV cell. Text a spreadsheet would run as a formula (= + - @, tab, CR) gets a leading quote,
+// as in exports/data.py; numbers stay numbers.
+function csvCell(v){ var s=v==null?"":(typeof v==="object"?JSON.stringify(v):String(v)); if(typeof v!=="number"&&/^[=+\-@\t\r]/.test(s)) s="'"+s; return /[",\r\n]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s; }
 $("csv").onclick=function(){
   var spec=currentSpec(), rows=sorted(filtered());
   var cols=spec.cols.map(function(c){return c.k});
-  var cell=function(v){ v=v==null?"":(typeof v==="object"?JSON.stringify(v):String(v)); return /[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v; };
-  var csv=[spec.cols.map(function(c){return c.l}).join(",")].concat(rows.map(function(r){ return cols.map(function(k){return cell(r[k])}).join(","); })).join("\r\n");
+  var csv=[spec.cols.map(function(c){return csvCell(c.l)}).join(",")].concat(rows.map(function(r){ return cols.map(function(k){return csvCell(r[k])}).join(","); })).join("\r\n");
   var a=document.createElement("a"); a.href=URL.createObjectURL(new Blob(["﻿"+csv],{type:"text/csv"})); a.download="openwarframe-"+VIEW.toLowerCase()+".csv"; a.click();
 };
 setInterval(function(){ fetch("/api/ping").catch(function(){}); }, 10000);
@@ -77,7 +102,8 @@ var DATA_VERSION=null;
 setInterval(function(){
   api("/api/version").then(function(v){
     if(DATA_VERSION===null){ DATA_VERSION=v.version; return; }
-    if(v.version!==DATA_VERSION){ DATA_VERSION=v.version; api("/api/data").then(function(d){ load(d); toast("New profile or inventory data loaded."); }); }
+    if(!v||v.error) return;
+    if(v.version!==DATA_VERSION){ DATA_VERSION=v.version; api("/api/data").then(function(d){ if(d.error&&DATA&&!DATA.error) return; load(d); toast("New profile or inventory data loaded."); }).catch(function(){}); }
   }).catch(function(){});
 }, 30000);
 try{ VIEW=localStorage.getItem("owf-view")||"focus"; }catch(e){}

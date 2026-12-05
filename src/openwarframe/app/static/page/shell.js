@@ -52,22 +52,38 @@ function renderFreshness(){
   else if(pd!=null&&pd>7){ msg="Your profile is from "+pd+" days ago."; btn="Refresh profile"; act=function(){ $("refresh").click(); }; }
   if(!msg) return;
   var n=document.createElement("div"); n.className="fresh";
-  n.innerHTML='<p>'+esc(msg)+'</p><button class="btn" type="button">'+esc(btn)+'</button>';
+  n.innerHTML='<p>'+esc(msg)+'</p><button class="btn" type="button" data-busy="'+(act===updateGameData?'updatedata':'refresh')+'">'+esc(btn)+'</button>';
   n.querySelector("button").onclick=act;
   $("filters").after(n);
 }
+// A failed update keeps the data on screen and says so; the server's reason follows only when
+// it is a plain sentence (not raw exception text).
+var GAME_DATA_FAILED="Could not download game data. Your current data is unchanged. Check your connection and try again.";
+function gameDataFailed(err){ var why=plainMsg(err); return GAME_DATA_FAILED+(why?" "+why:""); }
 function updateGameData(){
-  toast("Updating the game data. This takes about a minute…", 120000);
-  api("/api/codex/update",{method:"POST"}).then(function(d){ load(d); toast(d.error?d.error:"Game data updated."); }).catch(unreachable);
+  return whileBusy("updatedata", function(){ toast("Updating the game data. This takes about a minute…", 120000); return api("/api/codex/update",{method:"POST"}); })
+    .then(function(d){
+      if(d._failed||(d.error&&DATA&&!DATA.error)){ toast(gameDataFailed(d.error), 15000); return; }
+      load(d); toast(d.error?d.error:"Game data updated.");
+    }).catch(unreachable);
 }
 function exportAccount(){
-  toast("Writing your workbook, dashboard and guide…", 120000);
-  api("/api/export",{method:"POST",headers:{"Content-Type":"application/json"},body:"{}"}).then(function(d){
+  whileBusy("export", function(){ toast("Writing your workbook, dashboard and guide…", 120000);
+    return api("/api/export",{method:"POST",headers:{"Content-Type":"application/json"},body:"{}"}); }).then(function(d){
     if(d.error){ toast(d.error, 10000); return; }
     var warn=(d.files||[]).filter(function(f){return f.format==="warning"});
     toast("Saved to "+d.folder+(warn.length?" ("+warn.length+" warning"+(warn.length===1?"":"s")+")":""), 15000, {label:"Open folder", run:function(){
-      api("/api/open-folder",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({folder:d.folder})}).catch(unreachable); }});
+      apiOk("/api/open-folder",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({folder:d.folder})}).catch(failed("Could not open the folder.")); }});
   }).catch(unreachable);
+}
+// warframe.market answers: item id -> price, plus "failed" (how many could not be fetched) and
+// "rate_limited" (the market asked us to slow down). Both are optional.
+function priceCount(p){ return Object.keys(p||{}).filter(function(k){ var v=p[k]; return !!v&&typeof v==="object"&&!Array.isArray(v); }).length; }
+function priceTrouble(failedN, limited, loaded){
+  if(limited) return "warframe.market asked OpenWarframe to slow down. Try again in a minute.";
+  if(failedN>0&&!loaded) return "Could not reach warframe.market. Check your connection and try again.";
+  if(failedN>0) return failedN+" price"+(failedN===1?"":"s")+" could not be loaded. Try again for the rest.";
+  return "";
 }
 function checkUpdate(){
   api("/api/update").then(function(u){
@@ -100,7 +116,7 @@ function renderNotice(){
   var n=document.createElement("div"); n.className="notice";
   var c=caps();
   n.innerHTML='<p><b>Your public profile shows what you have leveled, not what you own.</b> '+esc(invHint("").trim())+'</p>'
-    +(c.grab?'<button class="btn primary" type="button">Get inventory from game</button>':c.game_here?'<button class="btn" type="button">Load inventory file</button>':'');
+    +(c.grab?'<button class="btn primary" type="button" data-busy="grab">Get inventory from game</button>':c.game_here?'<button class="btn" type="button">Load inventory file</button>':'');
   var b=n.querySelector("button"); if(b) b.onclick=c.grab?function(){ grab(false); }:function(){ $("invfile").click(); };
   $("filters").after(n);
 }
@@ -109,7 +125,7 @@ function nowCard(){
   var one=(f.finish||[]).filter(function(x){return x.missing===1}).length;
   if(!m) return "";
   var pop=(f.missions||[]).filter(function(x){return x.popular})[0];
-  var h='<div class="now"><div class="eyebrow">Do this now</div>';
+  var h='<div class="now"><h2 class="eyebrow">Do this now</h2>';
   h+='<div class="what">Run '+esc(m.place)+' · '+esc(m.mission)+', rotation '+esc(m.best_rotation)+'</div>';
   h+='<div class="why">It drops the most of what you need: '+esc((m.gives[0]||"").split(" · ")[0])+(m.gives[1]?' and '+(m.needed_count-1)+' more':'')+'.</div>';
   h+='<div class="also">';
@@ -122,7 +138,7 @@ function nowCard(){
 function renderFinish(){
   var rows=sorted(filtered());
   if(!rows.length){ $("view").innerHTML=nowCard()+'<div class="empty">Nothing matches.</div>'; return rows; }
-  var h=nowCard()+'<div class="cards">';
+  var h=nowCard()+'<h2 class="sr-only">Items to finish</h2><div class="cards">';
   rows.slice(0,200).forEach(function(c){
     var left=c.missing===0?'<span class="pill p-owned">Ready to build</span>':'<span class="pill p-warn">'+c.missing+' of '+c.total+' missing</span>';
     h+='<div class="fcard"><h3>'+esc(c.name)+left+'</h3><button class="btn" type="button" data-goal="'+esc(c.id)+'">'+(isGoal(c.id)?'Remove goal':'Make this my goal')+'</button><span class="muted">'+esc(c.category)+' · '+esc(c.access)+'</span><ul>';
@@ -159,9 +175,11 @@ function renderFinish(){
     var ids=card.pieces.filter(function(p){return p.short!==0 && p.slug}).map(function(p){return p.id});
     b.textContent="Checking…"; b.disabled=true;
     api("/api/prices",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({kind:"pieces",ids:ids})}).then(function(p){
-      (DATA.farm.finish||[]).forEach(function(c){ c.pieces.forEach(function(x){ if(p[x.id]) x.price=p[x.id].typical; }); });
+      if(p.error){ toast(priceTrouble(1, false, 0)+(plainMsg(p.error)?" "+plainMsg(p.error):""), 10000); b.textContent="Price the missing pieces"; b.disabled=false; return; }
+      (DATA.farm.finish||[]).forEach(function(c){ c.pieces.forEach(function(x){ if(p[x.id]&&typeof p[x.id]==="object") x.price=p[x.id].typical; }); });
+      var why=priceTrouble(amt(p.failed), !!p.rate_limited, priceCount(p)); if(why) toast(why, 10000);
       renderAll();
-    }).catch(function(){ toast("Could not reach warframe.market."); b.disabled=false; });
+    }).catch(function(){ unreachable(); b.textContent="Price the missing pieces"; b.disabled=false; });
   }; });
   return rows;
 }
@@ -178,10 +196,10 @@ function renderEarnings(){
   // one price times every copy you hold: an upper bound, not what a sale brings in
   var pl=function(x,upTo){ return x.priced?((upTo?'up to ':'about ')+x.plat.toLocaleString()+' p'):'?'; };
   var cov=function(x){ return x.priced+' of '+x.total+' priced'; };
-  var h='<div class="now"><div class="eyebrow">What you can make</div><div class="what">'+duc.toLocaleString()+' ducats from spare Prime parts'+(s.priced?', or about '+s.plat.toLocaleString()+' platinum on the market':'')+'</div>';
+  var h='<div class="now"><h2 class="eyebrow">What you can make</h2><div class="what">'+duc.toLocaleString()+' ducats from spare Prime parts'+(s.priced?', or about '+s.plat.toLocaleString()+' platinum on the market':'')+'</div>';
   h+='<div class="why">Prices come from warframe.market sell orders today and change often. Selling takes time; ducats are instant at Baro.</div>';
   h+='<div class="why">These are estimates: one price times how many you hold. Refined relics are priced as intact and ranked mods as unranked, and selling many at once usually brings less.</div>';
-  h+='<div class="also"><button class="btn primary" type="button" id="estimate">Estimate platinum value</button><span class="muted">Checks up to 80 items per list. Takes a few minutes the first time.</span></div></div>';
+  h+='<div class="also"><button class="btn primary" type="button" id="estimate" data-busy="estimate">Estimate platinum value</button><span class="muted">Checks up to 80 items per list. Takes a few minutes the first time.</span></div></div>';
   h+='<div class="overview">';
   h+=card("Spare Prime parts", duc.toLocaleString()+' ducats', pl(s)+' · '+cov(s));
   h+=card("Relics you own", relics.reduce(function(a,r){return a+r.count},0).toLocaleString()+' relics', pl(rl,true)+' · '+cov(rl)+' · priced as intact');
@@ -191,19 +209,27 @@ function renderEarnings(){
   var top=[].concat(sell.map(function(r){return {name:r.name, what:'spare part ×'+r.spare, n:r.spare, p:r.price!=null?r.price*r.spare:null, d:r.ducats_total}}),
     relics.map(function(r){return {name:r.name, what:'relic ×'+r.count, n:r.count, p:r.price!=null?r.price*r.count:null, d:null}}),
     mods.map(function(r){return {name:r.name, what:'mod ×'+r.spare, n:r.spare, p:r.price!=null?r.price*r.spare:null, d:null}})).filter(function(x){return x.p!=null}).sort(function(a,b){return b.p-a.p}).slice(0,15);
-  if(top.length){ h+='<div class="cards"><div class="fcard" style="grid-column:1/-1"><h3>Your 15 most valuable sells <span class="muted">estimates</span></h3><ul>'+top.map(function(x){return '<li><b>'+esc(x.name)+'</b> <span class="muted">'+esc(x.what)+'</span> · '+(x.n>1?'up to ':'about ')+x.p+' p'+(x.d?' or '+x.d+' ducats':'')+'</li>'}).join('')+'</ul></div></div>'; }
+  if(top.length){ h+='<div class="cards"><div class="fcard" style="grid-column:1/-1"><h2>Your 15 most valuable sells <span class="muted">estimates</span></h2><ul>'+top.map(function(x){return '<li><b>'+esc(x.name)+'</b> <span class="muted">'+esc(x.what)+'</span> · '+(x.n>1?'up to ':'about ')+x.p+' p'+(x.d?' or '+x.d+' ducats':'')+'</li>'}).join('')+'</ul></div></div>'; }
   $("view").innerHTML=h;
   $("estimate").onclick=function(){
     var lists=[["sell",sell.filter(function(r){return r.slug&&r.price==null}).sort(function(a,b){return b.ducats_total-a.ducats_total})],
                ["relics",relics.filter(function(r){return r.slug&&r.price==null}).sort(function(a,b){return (b.vaulted_parts-a.vaulted_parts)||(b.count-a.count)})],
                ["mods",mods.filter(function(r){return r.price==null})]];
-    toast("Checking warframe.market. This can take a few minutes.", 300000);
-    var chain=Promise.resolve();
-    lists.forEach(function(l){ var rows=l[1].slice(0,80); if(!rows.length) return; chain=chain.then(function(){
-      return api("/api/prices",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({kind:l[0],ids:rows.map(function(r){return r.id})})}).then(function(p){
-        (DATA[l[0]]||[]).forEach(function(r){ if(p[r.id]) r.price=p[r.id].typical; }); if(VIEW==="earn") renderEarnings();
-      }); }); });
-    chain.then(function(){ toast("Estimates updated."); }).catch(function(){ toast("Could not reach warframe.market."); });
+    var got=0, bad=0, limited=false;
+    whileBusy("estimate", function(){
+      toast("Checking warframe.market. This can take a few minutes.", 300000);
+      var chain=Promise.resolve();
+      lists.forEach(function(l){ var rows=l[1].slice(0,80); if(!rows.length) return; chain=chain.then(function(){
+        if(limited) return;  // the market asked to slow down: don't ask for the next list
+        return api("/api/prices",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({kind:l[0],ids:rows.map(function(r){return r.id})})}).then(function(p){
+          if(p.error){ bad+=rows.length; return; }
+          got+=priceCount(p); bad+=amt(p.failed); limited=limited||!!p.rate_limited;
+          (DATA[l[0]]||[]).forEach(function(r){ if(p[r.id]&&typeof p[r.id]==="object") r.price=p[r.id].typical; }); if(VIEW==="earn") keepFocus(renderEarnings);
+        }); }); });
+      return chain;
+    }).then(function(){ var why=priceTrouble(bad, limited, got);
+      toast(why?(got?"Estimates updated for "+got+" items. ":"")+why:(got?"Estimates updated.":"No new prices to check."), why?12000:4000);
+    }).catch(unreachable);
   };
   return [];
 }

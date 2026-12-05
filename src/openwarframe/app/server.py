@@ -1070,6 +1070,19 @@ def make_handler(state: AppState):
                 except Exception as exc:  # noqa: BLE001 - shown in the item details
                     log.exception("build failed")
                     self._json({"error": f"Could not work out a build: {exc}"})
+            elif urlsplit(self.path).path.startswith("/api/workbench/"):
+                if self.headers.get("Origin") not in (None, f"http://127.0.0.1:{self.server.server_port}"):
+                    self._json({"error": "forbidden"}, 403)
+                    return
+                from .workbench import handle_get as workbench_get
+
+                try:
+                    self._json(
+                        workbench_get(state, urlsplit(self.path).path, parse_qs(urlsplit(self.path).query))
+                    )
+                except Exception as exc:  # noqa: BLE001 - shown in the build workbench
+                    log.exception("workbench failed")
+                    self._json({"error": f"Could not work that out: {exc}"})
             elif self.path == "/api/reward":
                 self._json(state.reward_status())
             elif self.path == "/mini":
@@ -1124,7 +1137,11 @@ def make_handler(state: AppState):
                 return
             body = self.rfile.read(length) if length else b""
             try:
-                if self.path == "/api/sync":
+                if self.path.startswith("/api/workbench/"):
+                    from .workbench import handle_post as workbench_post
+
+                    self._json(workbench_post(state, self.path, body))
+                elif self.path == "/api/sync":
                     self._json(state.sync())
                 elif self.path == "/api/inventory":
                     self._json(state.save_inventory(body))

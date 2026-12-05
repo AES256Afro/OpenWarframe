@@ -72,6 +72,14 @@ def clash(a: GunMod, b: GunMod) -> bool:
 def _score(
     gun: Gun, picks: list[Pick], target: str | None, stacks: bool, enemy: Enemy | None = None
 ) -> tuple[float, Result, list[int]]:
+    t = totals_for(gun, picks, stacks, enemy)
+    r, order = best_order(gun, t, target, enemy)
+    return r.effective_dps, r, order
+
+
+def totals_for(gun: Gun, picks: list[Pick], stacks: bool, enemy: Enemy | None = None) -> Totals:
+    """Everything the damage model adds up for these mods on this gun, elements in slot order
+    (the build workbench evaluates that order as placed; the search tries every order)."""
     locked = any(p.mod.locks_fire_rate for p in picks)
     t = add_up([p.effect for p in picks], stacks=stacks, fire_rate_locked=locked)
     if gun.slot == "MELEE":
@@ -92,8 +100,7 @@ def _score(
             t.sums[k] = t.sums.get(k, 0.0) + v
     for k, v in gun.bonus.items():  # Incarnon form and evolutions
         t.sums[k] = t.sums.get(k, 0.0) + v
-    r, order = best_order(gun, t, target, enemy)
-    return r.effective_dps, r, order
+    return t
 
 
 def forma_needed(picks: list[Pick]) -> int | None:

@@ -33,7 +33,8 @@ function buildPanel(r){
     +incPanel(r.id)
     +'<label class="rivenin">Your Riven, one stat per line as shown on the maxed mod <textarea rows="4" data-briven="'+esc(r.id)+'" placeholder="+152.3% Critical Chance&#10;+98.1% Multishot&#10;+120% Toxin&#10;-45% Zoom">'+esc(rivenOf(r.id).text)+'</textarea></label>'
     +'<label>Riven drain <input type="number" min="8" max="26" step="1" data-brdrain="'+esc(r.id)+'" value="'+esc(rivenOf(r.id).drain)+'"></label>'
-    +'<button class="btn" type="button" data-build="'+esc(r.id)+'">'+(BUILD[buildKey(r.id)]?'Build again':'Suggest a build')+'</button></div>';
+    +'<button class="btn" type="button" data-build="'+esc(r.id)+'">'+(BUILD[buildKey(r.id)]?'Build again':'Suggest a build')+'</button>'
+    +'<button class="btn" type="button" data-wbopen="'+esc(r.id)+'">Open in the build workbench</button></div>';
   h+='<div class="buildout" data-buildout="'+esc(r.id)+'">'+(BUILD[buildKey(r.id)]?buildHtml(BUILD[buildKey(r.id)]):(inv?'':'<p class="muted">Without an inventory the build may use mods you don\'t have; load your inventory to limit it to yours.</p>'))+'</div></div>';
   return h;
 }
@@ -147,7 +148,8 @@ function frameBuildPanel(r){
   h+='<label>Archon Shards <select data-fopt="shards"><option value="none"'+(FOPTS.shards==="none"?' selected':'')+'>None</option><option value="regular"'+(FOPTS.shards==="regular"?' selected':'')+'>5 shards</option><option value="tauforged"'+(FOPTS.shards==="tauforged"?' selected':'')+'>5 Tauforged</option></select></label>';
   h+='<label>Survivability <select data-fopt="surv"><option value="none"'+(FOPTS.surv==="none"?' selected':'')+'>Not needed</option><option value="some"'+(FOPTS.surv==="some"?' selected':'')+'>Some</option><option value="tanky"'+(FOPTS.surv==="tanky"?' selected':'')+'>A lot</option></select></label>'
     +(inv?'<label><input type="checkbox" data-bopt="owned"'+(BUILD_OPTS.owned?' checked':'')+'> Only mods I own</label>':'')
-    +'<button class="btn" type="button" data-fbuild="'+esc(r.id)+'">'+(b?'Build again':'Suggest a build')+'</button></div>';
+    +'<button class="btn" type="button" data-fbuild="'+esc(r.id)+'">'+(b?'Build again':'Suggest a build')+'</button>'
+    +'<button class="btn" type="button" data-wbopen="'+esc(r.id)+'">Open in the build workbench</button></div>';
   h+='<div class="buildout">'+(b?frameBuildHtml(b):'')+'</div></div>';
   return h;
 }

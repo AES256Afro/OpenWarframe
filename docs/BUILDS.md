@@ -316,3 +316,92 @@ steer it. Not counted: arcanes that trigger on something (you can still pick the
 mod effects (on kill, while aiming). Aura health and armor bonuses are added to the mods' bonuses;
 the wiki doesn't say whether they stack that way or multiply.
 
+## Build workbench
+
+The **Build workbench** view edits a loadout by hand: a Warframe plus a primary, secondary and
+melee weapon. It uses the same models as the suggested builds above; what it adds:
+
+- **Slots.** Any mod in any slot of the right kind (auras in the aura slot, exilus-capable mods
+  in the Exilus slot), owned or not; **Only mods I own** limits the choices and the ranking to
+  your mods at your ranks. Mods the model can't score (Adaptation, Rolling Guard, augments,
+  recoil mods) can be placed: they show their text and count for nothing. A variant of a mod
+  that's already in (Umbral Intensify next to Intensify), an aura in a general slot or a mod
+  that can't go in the Exilus slot is shown and not counted, with the reason.
+- **Polarity and capacity** (wiki Polarity, edited 2026-10-13; Aura, read 2026-12-05). A mod in a
+  slot of its polarity drains half, rounded up; in a slot of another polarity 25% more, rounded
+  up; unpolarized, as listed. The aura adds its drain as capacity: double in a matching slot, as
+  listed unpolarized, 80% rounded down in another polarity; an Aura Forma slot matches any aura.
+  Mods without a polarity (Universal) drain as listed anywhere: the wiki doesn't say otherwise.
+  Capacity is 60 with an Orokin Reactor or Catalyst (30 without), plus the aura, plus 10 for a
+  stance in a matching slot (5 otherwise). Over capacity, the app names the slots to polarize,
+  biggest saving first, or says the build can't fit.
+- **Weapons in slot order.** Elements combine in the order the mods sit in the slots, as in the
+  game. When another order combines better against the target, the app says which order and
+  how much it adds.
+
+### Goals
+
+A goal says what the build is for. For a Warframe it multiplies the weight each stat already
+gets from the abilities you cast (`frames.weights_for`: one per ability that uses the stat);
+survivability starts at 1 ("some"). For weapons it picks the enemy level the damage model judges
+against; the enemy faction, aim and the rest stay your choice.
+
+| Goal | Strength | Duration | Range | Efficiency | Survivability | Weapons judged against |
+| --- | --- | --- | --- | --- | --- | --- |
+| Balanced (any mission) | x1 | x1 | x1 | x1 | 1 | level 135 (Steel Path) |
+| Steel Path survival and endurance | x1 | x1.25 | x1 | x1.5 | 2.5 | level 135 |
+| Fast clears (exterminate, capture) | x1 | x0.75 | x1.5 | x1 | 0.5 | level 35 |
+| Defense and interception | x1 | x1.25 | x1.25 | x1.25 | 1.5 | level 135 |
+| Eximus-heavy | x1.5 | x1 | x1 | x1 | 2.0 | level 135 |
+| Boss and single target | x1.5 | x1 | x0.5 | x1 | 1.5 | level 135 |
+
+**Solo** multiplies survivability by 1.5 and Efficiency by 1.25 (no squadmate brings energy,
+healing or revives); **in a squad** changes nothing, and what your aura and abilities give the
+squad isn't counted. These multipliers are a statement of what each kind of run values, not a
+simulation: the model still doesn't know how much an ability gains from a stat.
+
+**Points.** A Warframe build scores 100 x the frame score above: weight x ln(stat) for Strength,
+Duration and Range, weight x -ln(energy cost) for Efficiency, weight x ln(effective health /
+unmodded) for survivability. A point is about 1% more of a stat that counts once, so +30 points
+from Strength with a weight of 4 is about 7.5% more Strength. The numbers panel shows how many
+points each stat brings. A weapon scores its effective damage per second against the goal's
+enemy (time to kill one reference enemy), and changes are shown in percent.
+
+What each goal can't judge is listed with it in the app:
+
+- Every goal: how much an ability gains from a stat; effects that trigger on something.
+- Steel Path survival: health and energy regained over time; how long crowd control keeps
+  enemies off you.
+- Fast clears: movement and parkour; how many enemies one cast or shot reaches (weapons are
+  judged on one enemy).
+- Defense: protecting the objective itself.
+- Eximus: overguard and Eximus auras; weapons are judged on the unit's health, shields and
+  armor.
+- Boss: phases, damage caps, invulnerability and weak points other than the head.
+
+### What fits here?
+
+For one slot, every mod that can go there (and doesn't clash with the rest of the build) is
+put in, at its top rank or the rank you own, with the rest of the build as it is, and sorted by
+the change in score against an empty slot. Each row gives the change, whether it fits the
+capacity left, the stat changes (Strength 180% to 257%) and, for Warframes, the points each
+weighted stat brings. The sentence on top names the best mod, by how much it beats the next one
+and what your current mod gives. Mods the model can't score are listed apart.
+
+**Suggest for this goal** runs the build search above with the goal's weights (Warframes: mods,
+aura, empty arcane slots and, if you have none placed, Archon Shards; weapons: mods and the best
+scored arcane). **Fill empty slots** keeps everything you placed. Both put the costliest mods
+in slots whose polarity matches them and polarize slots when the build doesn't fit otherwise;
+the toast says how many (each is a Forma).
+
+### Saved builds and sharing
+
+**Save build** keeps the loadout, its goal and whether you play solo in `builds.json` in the
+OpenWarframe folder (at most 300), written to a temporary file and swapped into place so a crash
+can't leave half a file. The draft you're editing is also kept in the app between visits.
+**Duplicate** saves a copy, **Delete** removes one (Undo puts it back). **Compare** shows up to
+three saved builds side by side, each by its own goal or all by one goal, and marks the best
+value of each row. **Export as text** gives a readable list of the build and its numbers ending
+in a line starting `OWF1:`; **Import** reads that line back. The code holds item and mod
+identifiers from the game data only, nothing about your account.
+

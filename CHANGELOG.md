@@ -3,6 +3,28 @@
 What changed in each release, newest first. Releases are on
 [GitHub](https://github.com/AES256Afro/OpenWarframe/releases).
 
+## Unreleased
+
+- **Build workbench.** A new view to theorycraft a Warframe and its weapons slot by slot: any
+  mod in any slot (or only the mods you own), ranks, slot polarities with live capacity (matching
+  halves a mod's drain, another polarity adds 25%, the aura adds double, as listed or 80%),
+  aura, Exilus, arcanes, Archon Shards, Riven and Incarnon. Stats update with each edit and show
+  what the edit changed.
+- **Goals.** Choose what a build is for: balanced, Steel Path survival, fast clears, defense,
+  Eximus-heavy or boss, solo or in a squad. A Warframe goal multiplies the existing per-ability
+  weights (for example Steel Path survival: Efficiency x1.5, Duration x1.25, survivability x2.5);
+  a weapon goal sets the enemy level. Each goal lists what the model can't judge for it.
+- **What fits here?** Ranks every mod for a slot by how much it changes the goal score, best
+  first, with the stat changes and the weight behind each, and a sentence on why the top mod
+  beats the next one and your current mod. Weapons get a tip when another order of the
+  elemental mods combines better.
+- **Suggest for this goal** and **Fill empty slots** run the build search with the goal's
+  weights, keeping what you placed, and polarize slots (Forma) when the build needs it.
+- **Saved builds.** Save, name, duplicate and delete loadouts (kept in `builds.json` in the
+  OpenWarframe folder, written crash-safe), compare up to three side by side, and export a build
+  as text with a code another player can import.
+- Item details have an **Open in the build workbench** button.
+
 ## 0.26.0
 
 - **Incarnon.** Gun and melee builds for the 53 weapons with an Incarnon form choose between no

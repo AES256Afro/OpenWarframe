@@ -35,6 +35,7 @@ var VIEWS=[
   {id:"rewards", label:"Reward helper", ab:"Pick"},
   {id:"Warframes", label:"Warframes", group:"Warframes", ab:"Frame"},
   {id:"Weapons", label:"Weapons", group:"Weapons", ab:"Guns"},
+  {id:"workbench", label:"Build workbench", ab:"Build"},
   {id:"Companions", label:"Companions & more", group:"Companions & more", ab:"Pets"},
   {id:"relics", label:"Relics", ab:"Relic"},
   {id:"blueprints", label:"Blueprints", ab:"BPs"},

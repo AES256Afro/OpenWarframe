@@ -6,12 +6,18 @@ today, what doesn't yet, and how we keep it from slipping.
 ## What works
 
 - **Keyboard:** every view, tab, filter, table row and button works with Tab, Enter and Space.
-  Table rows take focus and carry `aria-expanded`; focus returns to the same control after the page
-  redraws. `/` jumps to search, `?` lists the shortcuts, Esc closes dialogs.
+  A table row opens with a button in its name cell (`aria-expanded`, `aria-controls`); a click on
+  the row still works for the mouse. Focus returns to the same control after the page redraws, and
+  moves to the next goal (or the Goals heading) after Done or Remove. `/` jumps to search, `?` lists
+  the shortcuts, Esc closes dialogs, Alt+U reaches the button in the last message (Undo, Open
+  folder). Messages with a button stay while the pointer or focus is on them and have Dismiss.
 - **Screen readers:** the consent prompt is a real modal `<dialog>`; toasts and the reward pick are
-  announced through `role="status"` live regions; tabs use the tab pattern.
-- **Text size:** Settings offers 100% to 200% text, with a 13 px minimum for small labels. The
-  pop-out window follows the same setting.
+  announced through `role="status"` live regions that are always in the page; tabs use the tab
+  pattern; long actions say Working… and carry `aria-busy` until they finish; column tips (Best,
+  Score) are read through `aria-describedby` and show while the header has focus.
+- **Text size:** Settings offers 100% to 200% text, with a 13 px minimum for small labels. From
+  150% the whole page scrolls (the sidebar and table header stay put), so the table never shrinks
+  away. The pop-out window follows the same setting.
 - **Contrast:** text and pill colours meet 4.5:1 in both light and dark themes, and a high-contrast
   option raises it further. A test (`tests/test_accessibility.py`) checks the theme colours on every
   pull request.

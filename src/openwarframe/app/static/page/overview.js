@@ -5,7 +5,7 @@ function renderOverview(){
   // a card with a view opens it: a real button, so it works from the keyboard too
   var card=function(k,v,sub,pct,go){ var inner='<span class="k">'+esc(k)+'</span><span class="v">'+v+'</span>'+(sub?'<span class="muted">'+sub+'</span>':"")+(pct!=null?'<span class="bar"><i style="width:'+pct+'%"></i></span>':"");
     return go?'<button type="button" class="card" data-go="'+esc(go)+'">'+inner+'</button>':'<div class="card">'+inner+'</div>'; };
-  var h='<div class="overview">';
+  var h='<h2 class="sr-only">Your account at a glance</h2><div class="overview">';
   h+=card("Mastery rank", m.mr, "≈"+(m.estimate||0).toLocaleString()+" of "+(m.next||0).toLocaleString()+" for MR "+(m.mr+1), m.next?Math.min(100,Math.round(100*m.estimate/m.next)):null, "focus");
   [["Warframes","Warframes"],["Weapons","Weapons"],["Companions & more","Companions"]].forEach(function(g){ var x=by(g[0]); h+=card(g[0]+" mastered", x.done+" / "+x.total, null, x.total?Math.round(100*x.done/x.total):0, g[1]); });
   var lev=it.filter(function(r){return r.mastery==="Leveling"}).length;

@@ -128,9 +128,9 @@ function loadLive(force){
     .catch(function(){ LIVE={error:"Could not load the world state."}; if(VIEW==="live") renderAll(); });
 }
 function liveHeader(){
-  if(!LIVE) return '<div class="now"><div class="eyebrow">Live</div><div class="what">Loading the world state…</div></div>';
-  if(LIVE.error) return '<div class="now"><div class="eyebrow">Live</div><div class="what">'+esc(LIVE.error)+'</div></div>';
-  var h='<div class="now"><div class="eyebrow">Right now</div>';
+  if(!LIVE) return '<div class="now"><h2 class="eyebrow">Live</h2><div class="what">Loading the world state…</div></div>';
+  if(LIVE.error) return '<div class="now"><h2 class="eyebrow">Live</h2><div class="what">'+esc(LIVE.error)+'</div></div>';
+  var h='<div class="now"><h2 class="eyebrow">Right now</h2>';
   var best=(LIVE.fissures||[]).filter(function(f){return f.useful_relics && spOk(f)})[0];
   if(best) h+='<div class="what">'+esc(best.tier)+' '+esc(best.mission)+' fissure on '+esc(best.where)+(best.steel_path?' (Steel Path)':'')+', '+mins(best.minutes_left)+' left</div><div class="why">'+(LIVE.inventory?'Bring '+esc(best.best_relic)+': it holds '+best.best_relic_needed+' part'+(best.best_relic_needed===1?'':'s')+' you need and you have '+best.best_relic_count+'.':esc(best.tier)+' relics like '+esc(best.best_relic)+' hold parts you need. Load your inventory to see which you own.')+'</div>';
   else h+='<div class="what">No open fissure matches your relics right now.</div>';

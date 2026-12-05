@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import json
 import re
+import shutil
+import subprocess
 import urllib.request
 from pathlib import Path
 
@@ -104,6 +106,7 @@ PAIRS = [  # (text, background) as the page draws them
     ("muted", "panel"),
     ("muted", "bg"),
     ("fg", "panel"),
+    ("bad", "panel"),  # setup field message
 ]
 
 
@@ -122,16 +125,157 @@ def test_text_can_grow_to_200_percent():
 
 
 def test_rows_tabs_and_dialogs_work_without_a_mouse():
-    assert 'tabindex="0" aria-expanded="' in PAGE  # table rows
-    assert "function onTableKey" in PAGE and 'e.key==="Enter"' in PAGE  # one delegated handler
+    # a row opens with a real button in its name cell; the row itself is not a fake control
+    assert '<button type="button" class="rowbtn" data-row="' in PAGE
+    assert "aria-expanded=\"'+open+'\"" in PAGE and 'aria-controls="det-' in PAGE
+    assert "<tr data-i=\"'+esc(r.id)+'\">" in PAGE and 'tabindex="0" aria-expanded' not in PAGE
     assert "ArrowDown" in PAGE and 'aria-orientation","vertical' in PAGE  # the view list
     assert '<dialog id="consent"' in PAGE and "showModal()" in PAGE
     assert "function keepFocus" in PAGE and "keepFocus(renderAllNow)" in PAGE  # every redraw keeps focus
 
 
+def test_focus_comes_back_to_the_same_filter_chip():
+    # a chip is data-f plus data-v: the key must use every data- attribute, not just the first
+    body = PAGE[PAGE.index("function focusKey") : PAGE.index("function keepFocus")]
+    assert "return el.tagName" not in body.split("for(")[1].split("}")[0]  # no early return in the loop
+    assert 'key+="["+a.name' in body
+
+
 def test_feedback_is_announced():
     assert 'id="toast" role="status" aria-live="polite"' in PAGE
     assert 'role="status" aria-live="polite"' in MINI
+    # the region is always rendered (hidden visually when empty) so the first toast is heard,
+    # and the text is set a frame after clearing it
+    toast_tag = re.search(r'<div[^>]*id="toast"[^>]*>', PAGE).group(0)
+    assert " hidden" not in toast_tag and 'class="toast empty"' in toast_tag
+    assert ".toast.empty, .sr-only{" in PAGE
+    assert "nextFrame(function(){" in PAGE
+    # a new reward pick goes to its own polite region, outside the redrawn view
+    assert 'id="announce" role="status" aria-live="polite"' in PAGE
+    assert 'announce("Pick: "' in PAGE
+
+
+def test_action_toasts_wait_and_can_be_reached():
+    assert "TOAST.hold=true" in PAGE  # hover or focus keeps it open
+    assert 'x.textContent="Dismiss"' in PAGE
+    assert 'aria-keyshortcuts","Alt+U"' in PAGE and "function toastKey" in PAGE
+    assert "<kbd>Alt</kbd>+<kbd>U</kbd>" in PAGE  # listed in the shortcuts dialog
+    assert "function placeToast" in PAGE  # never covers the focused control
+
+
+def test_long_actions_are_busy_until_they_settle():
+    for key in ("refresh", "grab", "export", "updatedata", "estimate"):
+        assert f'data-busy="{key}"' in PAGE, key
+    assert "data-busy=\"build:'" in PAGE and "data-busy=\"fbuild:'" in PAGE
+    assert 'setAttribute("aria-busy","true")' in PAGE and 'lbl.textContent="Working…"' in PAGE
+    assert PAGE.count("whileBusy(") >= 9
+    # Warframe builds show the same placeholder as gun builds while they are worked out
+    assert "data-fbuildout" in PAGE and "el.innerHTML=WORKING" in PAGE
+
+
+def test_disabled_buttons_look_disabled():
+    assert '.btn:disabled, .btn[aria-disabled="true"]' in PAGE and "cursor:not-allowed" in PAGE
+
+
+def test_failed_requests_are_not_silent():
+    body = PAGE[PAGE.index("function api(") : PAGE.index("function apiOk(")]
+    assert "r.ok" in body and "d.error=" in body
+    save = PAGE[PAGE.index("function savePrefs") : PAGE.index("function goalsDone")]
+    assert 'apiOk("/api/prefs"' in save and 'failed("Could not save your change.")' in save
+
+
+def test_a_failed_game_data_update_keeps_the_data():
+    assert (
+        "Could not download game data. Your current data is unchanged. Check your connection and try again."
+        in PAGE
+    )
+    upd = PAGE[PAGE.index("function updateGameData") : PAGE.index("function exportAccount")]
+    assert "d._failed" in upd and "toast(gameDataFailed(" in upd
+    # raw exception text is never passed on
+    assert "function plainMsg" in PAGE
+
+
+def test_price_messages_say_what_happened():
+    assert "Could not reach warframe.market. Check your connection and try again." in PAGE
+    assert "p.rate_limited" in PAGE and "p.failed" in PAGE
+    assert "Object.keys(p).length" not in PAGE  # "failed" and "rate_limited" are not prices
+    assert "Try again in a minute." in PAGE
+
+
+def test_csv_export_neutralises_formulas():
+    m = re.search(r"function csvCell\(v\)\{.*\}\n", PAGE)
+    assert m and "^[=+\\-@\\t\\r]" in m.group(0)
+    node = shutil.which("node")
+    if not node:
+        pytest.skip("node is not installed")
+    cases = ["=1+1", "+1", "-2", "@SUM(A1)", "\tx", "\rx", "plain", 'say "hi", ok', -5, 3.5, None]
+    script = m.group(0) + f"process.stdout.write(JSON.stringify({json.dumps(cases)}.map(csvCell)));"
+    out = json.loads(subprocess.run([node, "-e", script], capture_output=True, text=True, check=True).stdout)
+    assert out == [
+        "'=1+1",
+        "'+1",
+        "'-2",
+        "'@SUM(A1)",
+        "'\tx",
+        '"\'\rx"',
+        "plain",
+        '"say ""hi"", ok"',
+        "-5",
+        "3.5",
+        "",
+    ]
+
+
+def test_headings_and_view_label():
+    assert '<div class="wrap" id="view" role="tabpanel" aria-labelledby="title">' in PAGE
+    assert PAGE.count("<h1") == 1  # setup no longer adds a second h1
+    assert "<h4" not in PAGE  # no jump from h1 to h4 in item details
+    assert '<h2 class="sr-only">Items to finish</h2>' in PAGE  # h1 to h3 in Finish an item
+
+
+def test_column_tips_are_reachable_by_keyboard():
+    assert "aria-describedby=\"tip-'" in PAGE and 'role="tooltip"' in PAGE
+    assert "th:hover .tiptext, th:focus-within .tiptext{display:block}" in PAGE
+    assert " title=\"'+esc(c.tip)" not in PAGE  # no title-only tip
+
+
+def test_setup_says_what_is_missing():
+    assert "Paste your 24-character account ID" in PAGE
+    assert 'aria-describedby="setup-id-msg"' in PAGE and '<label for="setup-plat">Platform</label>' in PAGE
+
+
+def test_sub_views_are_not_filter_chips():
+    assert '<span class="seg subs" role="group"' in PAGE
+    assert 'class="chip" type="button" data-sub=' not in PAGE
+
+
+def test_large_text_lets_the_page_scroll():
+    # from 150% the page scrolls as a whole, so the table never shrinks to nothing
+    assert 'root.classList.toggle("big-text", z>=1.5)' in PAGE
+    assert "html.big-text{overflow:auto" in PAGE and "body.big-text .wrap{overflow:visible" in PAGE
+
+
+def test_focus_is_kept_after_goal_actions_and_under_sticky_headers():
+    assert "function focusNextGoal" in PAGE and 'id="goals-h" tabindex="-1"' in PAGE
+    assert "scroll-padding-top" in PAGE
+
+
+def test_placeholders_and_stale_picks_keep_contrast():
+    assert "::placeholder{color:var(--muted)" in PAGE
+    assert "opacity:.6" not in MINI and "OLDER PICK" in MINI
+
+
+def test_drop_overlay_text_is_light_in_every_theme():
+    rule = re.search(r"\.drop\{[^}]*\}", PAGE).group(0)
+    assert "color:#ffffff" in rule
+
+
+@pytest.mark.parametrize("theme", ["dark", "light"])
+@pytest.mark.parametrize("bg", ["bg", "panel"])
+def test_form_field_borders_meet_3_to_1(theme: str, bg: str):
+    t = DARK if theme == "dark" else LIGHT
+    assert _ratio(t["field"], t[bg]) >= 3, f"{theme}: --field on --{bg}"
+    assert "border:1px solid var(--field)" in PAGE
 
 
 def test_the_page_no_longer_guesses_the_platform_for_inventory_text():

@@ -154,5 +154,5 @@ def test_redaction_also_covers_other_loggers():
     from openwarframe.logsafe import redact
 
     assert redact("GET https://x/api/inventory.php?accountId=abc&nonce=42&x=1") == (
-        "GET https://x/api/inventory.php?accountId=abc&nonce=<hidden>&x=1"
+        "GET https://x/api/inventory.php?accountId=<hidden>&nonce=<hidden>&x=1"
     )

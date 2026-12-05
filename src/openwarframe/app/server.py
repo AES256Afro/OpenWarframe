@@ -651,6 +651,7 @@ class AppState:
             if self.updating:
                 return {"error": "An update is already being installed."}
             self.updating = True
+        log.info("installing update %s (%s install)", info.get("latest"), info["kind"])
         try:
             file = download(rel, info["kind"], self.settings.home / "updates")
             launch(info["kind"], file)
@@ -745,6 +746,8 @@ class AppState:
                 return {"needs_consent": True, "risk": session.RISK_TEXT}
             self.settings.extra["session_reader_ok"] = True
             save_settings(self.settings)
+            log.info("consent given to read the game session")
+        log.info("reading the game session to download the inventory")
         account, data = session.grab_session(self.settings.account_id)
         if not self.settings.account_id:
             # set the account first: the inventory is stored in that account's folder
@@ -872,6 +875,7 @@ class AppState:
 
         if self.settings.extra.pop("session_reader_ok", None) is not None:
             save_settings(self.settings)
+            log.info("consent to read the game session taken back")
         return {"ok": True, "session_ok": False}
 
     def sync(self) -> dict:
@@ -952,6 +956,19 @@ def _page(name: str = "static/index.html") -> bytes:
     return page_source(name).encode("utf-8")
 
 
+REFUSAL_LOG_GAP = 60.0  # seconds; a page hammering the server must not flood the log
+_last_refusal: dict[str, float] = {}
+
+
+def _refused(kind: str, value: str | None, path: str) -> None:
+    """Note a refused request (another site or a rebinding page knocking), at most once a minute."""
+    now = time.monotonic()
+    if now - _last_refusal.get(kind, -REFUSAL_LOG_GAP) < REFUSAL_LOG_GAP:
+        return
+    _last_refusal[kind] = now
+    log.warning("refused a request with %s %r for %s", kind, (value or "")[:100], path.split("?", 1)[0][:100])
+
+
 def make_handler(state: AppState):
     class Handler(BaseHTTPRequestHandler):
         def log_message(self, fmt, *args):  # keep the console quiet
@@ -985,8 +1002,18 @@ def make_handler(state: AppState):
             port = self.server.server_port
             if self.headers.get("Host") in (f"127.0.0.1:{port}", f"localhost:{port}"):
                 return True
+            _refused("host", self.headers.get("Host"), self.path)
             self.close_connection = True
             self._send(403, b"forbidden", "text/plain")
+            return False
+
+        def _origin_ok(self) -> bool:
+            """Refuse requests sent by another web page (it would carry that page's Origin)."""
+            origin = self.headers.get("Origin")
+            if origin in (None, f"http://127.0.0.1:{self.server.server_port}"):
+                return True
+            _refused("origin", origin, self.path)
+            self._json({"error": "forbidden"}, 403)
             return False
 
         def do_GET(self):  # noqa: N802
@@ -1022,8 +1049,7 @@ def make_handler(state: AppState):
             elif self.path == "/api/prefs":
                 self._json(state.get_prefs())
             elif urlsplit(self.path).path == "/api/frame-build":
-                if self.headers.get("Origin") not in (None, f"http://127.0.0.1:{self.server.server_port}"):
-                    self._json({"error": "forbidden"}, 403)
+                if not self._origin_ok():
                     return
                 q = parse_qs(urlsplit(self.path).query)
                 keys = [int(k) for k in (q.get("abilities") or [""])[0].split(",") if k.strip().isdigit()]
@@ -1043,8 +1069,7 @@ def make_handler(state: AppState):
                     log.exception("frame build failed")
                     self._json({"error": f"Could not work out a build: {exc}"})
             elif urlsplit(self.path).path == "/api/build":
-                if self.headers.get("Origin") not in (None, f"http://127.0.0.1:{self.server.server_port}"):
-                    self._json({"error": "forbidden"}, 403)
+                if not self._origin_ok():
                     return
                 q = parse_qs(urlsplit(self.path).query)
                 try:
@@ -1082,8 +1107,7 @@ def make_handler(state: AppState):
                 self._json({"ok": True})
             elif urlsplit(self.path).path == "/api/howto":
                 # ?id=<uniqueName, URL-encoded> -> how to get it (sources, parts, notes)
-                if self.headers.get("Origin") not in (None, f"http://127.0.0.1:{self.server.server_port}"):
-                    self._json({"error": "forbidden"}, 403)
+                if not self._origin_ok():
                     return
                 uid = (parse_qs(urlsplit(self.path).query).get("id") or [""])[0]
                 try:
@@ -1093,8 +1117,7 @@ def make_handler(state: AppState):
                     self._json({"error": f"Could not look that up: {exc}"})
             elif urlsplit(self.path).path == "/api/names":
                 # ?ids=a,b,c (each id URL-encoded) -> {id: display name}
-                if self.headers.get("Origin") not in (None, f"http://127.0.0.1:{self.server.server_port}"):
-                    self._json({"error": "forbidden"}, 403)
+                if not self._origin_ok():
                     return
                 query = parse_qs(urlsplit(self.path).query)
                 ids = [i.strip() for v in query.get("ids", []) for i in v.split(",")]
@@ -1109,8 +1132,7 @@ def make_handler(state: AppState):
             if not self._host_ok():
                 return
             state.last_ping = time.monotonic()
-            if self.headers.get("Origin") not in (None, f"http://127.0.0.1:{self.server.server_port}"):
-                self._json({"error": "forbidden"}, 403)
+            if not self._origin_ok():
                 return
             raw_length = (self.headers.get("Content-Length") or "0").strip()
             if not raw_length.isdigit():

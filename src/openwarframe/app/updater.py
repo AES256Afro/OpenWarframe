@@ -37,8 +37,28 @@ SOURCE_HINT = (
 )
 
 
+# Release files come from this repository's releases and nowhere else. GitHub answers the
+# download with a redirect to its asset storage, so the final address is checked as well.
+RELEASE_PREFIX = "https://github.com/AES256Afro/OpenWarframe/releases/download/"
+DOWNLOAD_HOSTS = frozenset(
+    {"github.com", "objects.githubusercontent.com", "release-assets.githubusercontent.com"}
+)
+
+
 class UpdateError(Exception):
     """Shown to the player as is."""
+
+
+def check_source(url: str) -> None:
+    """Refuse a release file that does not come from this project's GitHub releases."""
+    if not str(url).startswith(RELEASE_PREFIX):
+        raise UpdateError("The update file is not from OpenWarframe's GitHub releases, so it was not used.")
+
+
+def check_final(resp: httpx.Response) -> None:
+    """Refuse a download that was redirected away from GitHub."""
+    if resp.url.scheme != "https" or resp.url.host not in DOWNLOAD_HOSTS:
+        raise UpdateError("The download was sent somewhere other than GitHub, so it was not used.")
 
 
 def app_folder() -> Path:
@@ -88,6 +108,8 @@ def download(release: dict, kind: str, folder: Path, *, client: httpx.Client | N
     if not picked:
         raise UpdateError("This release has no update file for your kind of install.")
     asset, sums = picked
+    check_source(asset.get("browser_download_url", ""))
+    check_source(sums.get("browser_download_url", ""))
     shutil.rmtree(folder, ignore_errors=True)
     folder.mkdir(parents=True, exist_ok=True)
     own = client is None
@@ -99,11 +121,13 @@ def download(release: dict, kind: str, folder: Path, *, client: httpx.Client | N
     try:
         sums_resp = client.get(sums["browser_download_url"])
         sums_resp.raise_for_status()
+        check_final(sums_resp)
         want = expected_hash(sums_resp.text, asset["name"])
         target = folder / asset["name"]
         digest = hashlib.sha256()
         with client.stream("GET", asset["browser_download_url"]) as resp:
             resp.raise_for_status()
+            check_final(resp)
             with target.open("wb") as fh:
                 for chunk in resp.iter_bytes(1 << 16):
                     digest.update(chunk)

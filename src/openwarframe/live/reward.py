@@ -9,6 +9,7 @@ from pathlib import Path
 
 from PIL import Image
 
+from .. import logsafe
 from . import ocr
 from .match import Match, Ranked, RewardCatalog, rank
 
@@ -101,5 +102,7 @@ def save_recording(
         out |= analysis.to_dict()
     (d / "result.json").write_text(json.dumps(out, indent=2), encoding="utf-8")
     if log_tail:
-        (d / "log.txt").write_text("\n".join(log_tail) + "\n", encoding="utf-8")
+        # EE.log lines can carry the account id, and recordings get shared in bug reports
+        text = logsafe.redact("\n".join(log_tail))
+        (d / "log.txt").write_text(text + "\n", encoding="utf-8")
     return d

@@ -3,6 +3,9 @@
 The game-session inventory request carries the session key (``nonce``) in its URL, and
 httpx logs every request URL at INFO level, which ``openwarframe -v`` turns on. People
 paste ``-v`` output into bug reports, so the key is masked before any handler sees it.
+
+Account ids (24 hex digits, in ``playerId=``/``accountId=`` or bare) are masked too: they
+are not secret, but they tie a pasted log to a player.
 """
 
 from __future__ import annotations
@@ -10,12 +13,16 @@ from __future__ import annotations
 import logging
 import re
 
-_SECRET = re.compile(r"(?i)(\bnonce=)[^&\s\"'<>]+")
+# nonce=..., "nonce": "...", 'nonce': 123, and the same for the account id parameters
+_SECRET = re.compile(r"""(?i)(\b(?:nonce|playerId|accountId)["']?\s*[=:]\s*["']?)[^&\s"'<>,;)}\]]+""")
+_HEX_ID = re.compile(r"(?i)\b[0-9a-f]{24}\b")
 MASK = "<hidden>"
+ID_MASK = "<id>"
 
 
 def redact(text: str) -> str:
-    return _SECRET.sub(lambda m: m.group(1) + MASK, text)
+    text = _SECRET.sub(lambda m: m.group(1) + MASK, text)
+    return _HEX_ID.sub(ID_MASK, text)
 
 
 class RedactSecrets(logging.Filter):
@@ -27,6 +34,12 @@ class RedactSecrets(logging.Filter):
         clean = redact(msg)
         if clean != msg:
             record.msg, record.args = clean, None
+        if record.exc_info and not record.exc_text:  # tracebacks quote URLs and ids too
+            record.exc_text = logging.Formatter().formatException(record.exc_info)
+        if record.exc_text:
+            record.exc_text = redact(record.exc_text)
+        if record.stack_info:
+            record.stack_info = redact(record.stack_info)
         return True
 
 

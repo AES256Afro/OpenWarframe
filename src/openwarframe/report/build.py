@@ -176,10 +176,6 @@ def _ways(bp: list[SourceRow], comps: list[ComponentRow], tradeable: bool, has_r
     return ways
 
 
-def _acquisition(bp: list[SourceRow], comps: list[ComponentRow], tradeable: bool, has_recipe: bool) -> str:
-    return ways_label(_ways(bp, comps, tradeable, has_recipe))
-
-
 def build_report(
     snapshot: Snapshot, codex: Codex, *, anonymize: bool = False, inventory: Inventory | None = None
 ) -> Report:

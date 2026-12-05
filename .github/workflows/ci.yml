@@ -25,6 +25,7 @@ jobs:
       - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
         with:
           python-version: ${{ matrix.python }}
+          version: "0.13.5"
       - run: uv sync --locked --all-groups
       - run: uv run ruff check .
       - run: uv run ruff format --check .
@@ -50,6 +51,7 @@ jobs:
       - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
         with:
           python-version: "3.12"
+          version: "0.13.5"
       - run: uv sync --locked --all-groups
       - name: Build with PyInstaller
         run: uv run pyinstaller packaging/openwarframe.spec --noconfirm

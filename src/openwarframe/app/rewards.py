@@ -22,6 +22,7 @@ from ..config import Settings
 log = logging.getLogger(__name__)
 CAPTURE_DELAY = 1.5
 PRICE_TIMEOUT = 4  # seconds per request: prices are a bonus, the pick must not wait on them
+PRICE_GAP = 0.34  # seconds between price requests that reach the network
 KEEP_RECORDINGS = 30  # newest reward screens kept when saving them is on
 
 _OCR: tuple[object, bool] | None = None  # (the probe that answered, its answer)
@@ -51,7 +52,9 @@ def _price_map(slugs: list[str], cache_dir) -> dict[str, float]:
     out: dict[str, float] = {}
     client = CachedClient(cache_dir, timeout=PRICE_TIMEOUT, retries=1)
     try:
-        for slug in slugs:
+        for i, slug in enumerate(slugs):
+            if i and client.last_was_network:
+                time.sleep(PRICE_GAP)  # warframe.market allows about 3 requests a second
             try:
                 typical = top_prices(client, slug)["typical"]
             except Exception:  # noqa: BLE001

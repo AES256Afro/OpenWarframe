@@ -184,6 +184,107 @@ def test_windows_zip_swap_runs(tmp_path: Path):
     assert (app / "OpenWarframe.exe").exists() and not (upd / "unpacked").exists()
 
 
+@pytest.mark.skipif(updater.sys.platform != "win32", reason="runs PowerShell")
+def test_windows_zip_swap_rolls_back_when_a_file_is_locked(tmp_path: Path):
+    """A failed swap puts every old file back and never leaves a half-installed app (audit F-02)."""
+    import os
+    import shutil
+    import subprocess
+    import zipfile
+
+    app = tmp_path / "OpenWarframe"
+    (app / "_internal").mkdir(parents=True)
+    (app / "_internal" / "old.txt").write_text("old")
+    (app / "keep.txt").write_text("user file")  # not in the update: must survive either way
+    old_exe = Path(os.environ["SYSTEMROOT"]) / "System32" / "hostname.exe"
+    shutil.copy(old_exe, app / "OpenWarframe.exe")
+    upd = tmp_path / "updates"
+    upd.mkdir()
+    zpath = upd / "OpenWarframe-v9.9.9-windows.zip"
+    with zipfile.ZipFile(zpath, "w") as z:
+        z.write(old_exe, "OpenWarframe/OpenWarframe.exe")
+        z.writestr("OpenWarframe/_internal/new.txt", "new")
+        z.writestr("OpenWarframe/added.txt", "only in the new version")
+    script = upd / "update.ps1"
+    script.write_text(updater.windows_zip_script(zpath, app, 999_999), encoding="utf-8-sig")
+    shell = shutil.which("pwsh") or "powershell.exe"
+    # an open file inside _internal stops Windows from moving that folder, like antivirus can
+    with open(app / "_internal" / "old.txt", "rb"):  # noqa: SIM117 - the handle must stay open
+        r = subprocess.run(
+            [shell, "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", str(script)],
+            timeout=120,
+            capture_output=True,
+            text=True,
+        )
+    assert r.returncode == 1
+    assert (app / "_internal" / "old.txt").read_text() == "old"
+    assert not (app / "_internal" / "new.txt").exists() and not (app / "added.txt").exists()
+    assert (app / "OpenWarframe.exe").exists() and (app / "keep.txt").exists()
+    assert not (app / updater.BACKUP_NAME).exists()
+    assert "The update failed" in (upd / updater.LOG_NAME).read_text(encoding="utf-8")
+
+
+@pytest.mark.skipif(updater.sys.platform != "win32", reason="runs PowerShell")
+def test_windows_zip_swap_keeps_files_not_in_the_update(tmp_path: Path):
+    import os
+    import shutil
+    import subprocess
+    import zipfile
+
+    app = tmp_path / "OpenWarframe"
+    (app / "_internal").mkdir(parents=True)
+    (app / "_internal" / "old.txt").write_text("old")
+    (app / "keep.txt").write_text("user file")
+    (app / updater.BACKUP_NAME).mkdir()  # left by an update that was stopped part way
+    (app / updater.BACKUP_NAME / "only-in-backup.txt").write_text("saved")
+    upd = tmp_path / "updates"
+    upd.mkdir()
+    zpath = upd / "OpenWarframe-v9.9.9-windows.zip"
+    with zipfile.ZipFile(zpath, "w") as z:
+        z.write(Path(os.environ["SYSTEMROOT"]) / "System32" / "hostname.exe", "OpenWarframe/OpenWarframe.exe")
+        z.writestr("OpenWarframe/_internal/new.txt", "new")
+    script = upd / "update.ps1"
+    script.write_text(updater.windows_zip_script(zpath, app, 999_999), encoding="utf-8-sig")
+    shell = shutil.which("pwsh") or "powershell.exe"
+    subprocess.run(
+        [shell, "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", str(script)],
+        check=True,
+        timeout=120,
+    )
+    assert (app / "keep.txt").read_text() == "user file"
+    assert (app / "only-in-backup.txt").read_text() == "saved"
+    assert (app / "_internal" / "new.txt").exists() and not (app / "_internal" / "old.txt").exists()
+    assert not (app / updater.BACKUP_NAME).exists()
+
+
+@pytest.mark.skipif(updater.sys.platform != "darwin", reason="uses ditto")
+def test_mac_bundle_swap_keeps_old_app_when_the_download_is_bad(tmp_path: Path):
+    import subprocess
+
+    old = tmp_path / "Applications" / "OpenWarframe.app"
+    (old / "Contents").mkdir(parents=True)
+    (old / "Contents" / "old.txt").write_text("old")
+    upd = tmp_path / "updates"
+    upd.mkdir()
+    zpath = upd / "OpenWarframe-v9.9.9-macos.zip"
+    zpath.write_bytes(b"not a zip")
+    fake_bin = tmp_path / "bin"
+    fake_bin.mkdir()
+    opened = tmp_path / "opened.txt"
+    for name, body in (("open", f'echo "$1" > "{opened}"'), ("osascript", "exit 0")):
+        (fake_bin / name).write_text(f"#!/bin/sh\n{body}\n")
+        (fake_bin / name).chmod(0o755)
+    script = upd / "update.sh"
+    script.write_text(updater.mac_script(zpath, old, 999_999), encoding="utf-8")
+    env = {"PATH": f"{fake_bin}:/usr/bin:/bin:/usr/sbin:/sbin"}
+    r = subprocess.run(["/bin/sh", str(script)], timeout=60, env=env)
+    assert r.returncode == 1
+    assert (old / "Contents" / "old.txt").read_text() == "old"
+    assert opened.read_text().strip() == str(old)
+    assert not old.with_name("OpenWarframe.app.updating").exists()
+    assert "The update failed" in (upd / updater.LOG_NAME).read_text()
+
+
 @pytest.mark.skipif(updater.sys.platform != "darwin", reason="uses ditto")
 def test_mac_bundle_swap_runs(tmp_path: Path):
     import subprocess

@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import json
 import math
+import re
 import sqlite3
 import threading
 import urllib.error
@@ -543,8 +544,14 @@ def _get(base, path):
     return json.loads(urllib.request.urlopen(base + path).read())
 
 
+def _token(base):
+    """The launch token the server puts in its page; every POST must carry it."""
+    page = urllib.request.urlopen(base + "/").read().decode("utf-8")
+    return re.search(r'name="openwarframe-token" content="([^"]+)"', page).group(1)
+
+
 def _post(base, path, body, origin=None):
-    headers = {"Content-Type": "application/json"}
+    headers = {"Content-Type": "application/json", "X-OpenWarframe-Token": _token(base)}
     if origin:
         headers["Origin"] = origin
     req = urllib.request.Request(base + path, data=json.dumps(body).encode(), method="POST", headers=headers)

@@ -17,7 +17,9 @@ anything from `logs/` without looking at it first.
   with account IDs (in the app's logs, `-v` output and saved reward screens).
 - **The local app server.** It listens on 127.0.0.1 only, answers only requests addressed to
   it by name (DNS rebinding), checks the Origin of every change, can't be framed, and serves
-  a Content-Security-Policy. Refused requests are noted in the log (at most once a minute),
+  a Content-Security-Policy whose scripts need a nonce that changes with every page load.
+  Every change must also carry a token that is new each launch and known only to the page
+  the server served (and to a second launch of the app, through the lock file). Refused requests are noted in the log (at most once a minute),
   as are consent changes, session reads and update installs.
 - **Files from elsewhere.** Inventory files and data from warframe.market and the community
   exports are treated as untrusted: values are checked and escaped; exported spreadsheets

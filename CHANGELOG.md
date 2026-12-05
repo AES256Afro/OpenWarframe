@@ -25,6 +25,27 @@ What changed in each release, newest first. Releases are on
   as text with a code another player can import.
 - Item details have an **Open in the build workbench** button.
 
+## 0.27.0
+
+Fixes from a full audit of 0.26.0 (security, reliability, accessibility and usability).
+
+- **Security.** The CA bundle no longer trusts the compromised emSign roots. Updates download
+  only from OpenWarframe's GitHub releases, and a failed update puts the old app back and starts
+  it instead of leaving none. The app's server refuses changes that don't carry a token known
+  only to its own page, and the page runs only its own scripts. Logs, crash traces and saved
+  reward screens mask account IDs as well as the session key. Refused requests, consent changes
+  and update installs are logged. Price lookups for reward picks are spaced out.
+- **Reliability.** Saving no longer fails when Windows briefly holds a file open, and updating
+  game data waits for the old database to be free. A damaged settings file is set aside instead
+  of being lost. Odd values in an inventory or the world state are skipped instead of breaking
+  the page. Old profile snapshots are thinned (newest 30, then one a week). Error messages say
+  what went wrong and what to do, and the raw error goes to the log.
+- **Accessibility and usability.** At 150% text and larger the whole page scrolls, so the table
+  stays visible. Exported CSV cells can't run as spreadsheet formulas. Failed saves and price
+  lookups say so. Toasts with an Undo stay while you use them (Alt+U jumps there). Table rows
+  open with a real button, form fields and placeholders have more contrast, headings are in
+  order, and long actions show that they are working.
+
 ## 0.26.0
 
 - **Incarnon.** Gun and melee builds for the 53 weapons with an Incarnon form choose between no

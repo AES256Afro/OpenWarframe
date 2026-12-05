@@ -194,3 +194,87 @@ def test_tool_versions_are_pinned():
     for wf in ("ci.yml", "release.yml"):
         text = (ROOT / ".github" / "workflows" / wf).read_text(encoding="utf-8")
         assert text.count("setup-uv@") == text.count('version: "0.')
+
+
+# --- F-23: page scripts run only with the per-response nonce ---------------------------------
+
+
+def _page_and_csp(url: str) -> tuple[str, str]:
+    with urllib.request.urlopen(url) as r:
+        return r.read().decode("utf-8"), r.headers["Content-Security-Policy"]
+
+
+@pytest.mark.parametrize("path", ["/", "/mini"])
+def test_page_scripts_need_the_nonce(app, path):
+    import re
+
+    page, csp = _page_and_csp(app + path)
+    script_src = next(p for p in csp.split(";") if p.strip().startswith("script-src"))
+    assert "unsafe-inline" not in script_src
+    nonce = re.search(r"'nonce-([^']+)'", script_src).group(1)
+    tags = re.findall(r"<script[^>]*>", page)
+    assert tags and all(f'nonce="{nonce}"' in t for t in tags)
+    assert not re.search(r"\son[a-z]+=", page.split("<script", 1)[0])  # no inline handlers in markup
+    other, _ = _page_and_csp(app + path)
+    assert re.search(r'nonce="([^"]+)"', other).group(1) != nonce  # a new nonce every time
+
+
+def test_json_answers_allow_no_inline_script(app):
+    with urllib.request.urlopen(app + "/api/ping") as r:
+        assert "unsafe-inline" not in r.headers["Content-Security-Policy"].split("style-src")[0]
+
+
+# --- F-24: changes need the launch token -----------------------------------------------------
+
+
+def test_changes_need_the_launch_token(app):
+    page, _ = _page_and_csp(app + "/")
+    import re
+
+    token = re.search(r'name="openwarframe-token" content="([^"]+)"', page).group(1)
+    url = app + "/api/consent/forget"
+    assert _code(urllib.request.Request(url, data=b"", method="POST")) == 403  # no Origin, no token
+    bad = {"X-OpenWarframe-Token": "guess"}
+    assert _code(urllib.request.Request(url, data=b"", method="POST", headers=bad)) == 403
+    good = {"X-OpenWarframe-Token": token}
+    assert _code(urllib.request.Request(url, data=b"", method="POST", headers=good)) == 200
+    # the right token from another site is still refused
+    foreign = {**good, "Origin": "https://evil.example"}
+    assert _code(urllib.request.Request(url, data=b"", method="POST", headers=foreign)) == 403
+
+
+def test_page_sends_the_token_with_changes():
+    from openwarframe.app.server import page_source
+
+    page = page_source("static/index.html")
+    assert "X-OpenWarframe-Token" in page and 'meta[name="openwarframe-token"]' in page
+    assert "X-OpenWarframe-Token" in page_source("static/mini.html")
+
+
+def test_second_launch_raises_with_the_token(tmp_path: Path, monkeypatch):
+    import json
+
+    from openwarframe.app import window
+
+    seen: dict = {}
+
+    class Resp:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *a):
+            return False
+
+        def read(self):
+            return b'{"native": true}'
+
+    def fake_urlopen(req, timeout=0):
+        seen["token"] = req.get_header("X-openwarframe-token")
+        return Resp()
+
+    monkeypatch.setattr(window, "allow_other_process_to_focus", lambda: None)
+    monkeypatch.setattr(urllib.request, "urlopen", fake_urlopen)
+    settings = Settings(home=tmp_path)
+    (tmp_path / "app.lock").write_text(json.dumps({"port": 1, "pid": 2, "token": "abc"}), encoding="utf-8")
+    assert server._raise_running(1, settings) is True
+    assert seen["token"] == "abc"

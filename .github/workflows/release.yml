@@ -57,6 +57,7 @@ jobs:
       - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
         with:
           python-version: "3.12"
+          version: "0.13.5"
 
       - name: Check tag matches package version
         shell: bash

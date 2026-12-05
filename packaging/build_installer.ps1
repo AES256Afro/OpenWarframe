@@ -35,7 +35,7 @@ if (-not $iscc) {
         throw 'Inno Setup 6 is not installed. Get it from https://jrsoftware.org/isinfo.php (or: winget install JRSoftware.InnoSetup)'
     }
     Write-Host '==> Installing Inno Setup with Chocolatey'
-    choco install innosetup --no-progress -y | Out-Host
+    choco install innosetup --version 6.7.1 --no-progress -y | Out-Host
     if ($LASTEXITCODE -ne 0) { throw "choco install innosetup failed (exit $LASTEXITCODE)" }
     $iscc = Find-Iscc
     if (-not $iscc) { throw 'Inno Setup was installed but ISCC.exe was not found' }

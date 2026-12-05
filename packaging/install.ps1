@@ -11,6 +11,7 @@
 # to install something else.
 
 $ErrorActionPreference = 'Stop'
+$UvVersion = '0.13.5'  # pinned: the installer script is fetched and run, so it must not change under us
 $Repo = 'AES256Afro/OpenWarframe'
 
 function Write-Step($msg) { Write-Host "==> $msg" -ForegroundColor Cyan }
@@ -25,8 +26,8 @@ function Update-SessionPath {
 # 1. uv
 Update-SessionPath
 if (-not (Get-Command uv -ErrorAction SilentlyContinue)) {
-    Write-Step 'Installing uv (official installer from astral.sh)'
-    powershell -NoProfile -ExecutionPolicy ByPass -Command 'irm https://astral.sh/uv/install.ps1 | iex'
+    Write-Step "Installing uv $UvVersion (official installer from astral.sh)"
+    powershell -NoProfile -ExecutionPolicy ByPass -Command "irm https://astral.sh/uv/$UvVersion/install.ps1 | iex"
     Update-SessionPath
     if (-not (Get-Command uv -ErrorAction SilentlyContinue)) {
         throw 'uv was installed but is not on PATH. Open a new PowerShell window and run this again.'

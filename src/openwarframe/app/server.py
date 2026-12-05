@@ -15,6 +15,7 @@ import json
 import logging
 import os
 import re
+import secrets
 import shutil
 import subprocess
 import sys
@@ -51,12 +52,16 @@ SERVER_SETTINGS = (
 
 # The page only ever talks to this server. These headers stop other sites from framing it
 # (clickjacking the consent button) and stop injected markup from loading or sending anything.
+# Scripts run only with the nonce the page was served with, so injected markup can't run any.
+# Styles stay inline-friendly: the page sets style attributes, and CSS can't send anything out.
+CSP = (
+    "default-src 'self'; script-src 'self'{nonce}; style-src 'self' 'unsafe-inline'; "
+    "img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; object-src 'none'; "
+    "base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+)
+TOKEN_HEADER = "X-OpenWarframe-Token"
 SECURITY_HEADERS = {
-    "Content-Security-Policy": (
-        "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; "
-        "img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; object-src 'none'; "
-        "base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
-    ),
+    "Content-Security-Policy": CSP.format(nonce=""),
     "X-Frame-Options": "DENY",
     "X-Content-Type-Options": "nosniff",
     "Referrer-Policy": "no-referrer",
@@ -67,6 +72,8 @@ class AppState:
     def __init__(self, settings: Settings) -> None:
         self.settings = settings
         self.lock = threading.Lock()
+        # changes need this; only the page this server serves knows it (new every launch)
+        self.token = secrets.token_urlsafe(24)
         self.cache: dict | None = None
         self.cache_fp: tuple | None = None
         self.status = ""
@@ -1002,8 +1009,14 @@ def page_source(name: str = "static/index.html") -> str:
     return INCLUDE_RE.sub(part, base.read_text(encoding="utf-8"))
 
 
-def _page(name: str = "static/index.html") -> bytes:
-    return page_source(name).encode("utf-8")
+def _page(name: str = "static/index.html", *, nonce: str = "", token: str = "") -> bytes:
+    """The assembled page; with a nonce its scripts carry it, with a token the page knows it."""
+    text = page_source(name)
+    if nonce:
+        text = text.replace("<script>", f'<script nonce="{nonce}">')
+    if token:
+        text = text.replace("<head>", f'<head>\n<meta name="openwarframe-token" content="{token}">', 1)
+    return text.encode("utf-8")
 
 
 REFUSAL_LOG_GAP = 60.0  # seconds; a page hammering the server must not flood the log
@@ -1024,7 +1037,7 @@ def make_handler(state: AppState):
         def log_message(self, fmt, *args):  # keep the console quiet
             log.debug(fmt, *args)
 
-        def _send(self, code: int, body: bytes, ctype: str) -> None:
+        def _send(self, code: int, body: bytes, ctype: str, *, nonce: str = "") -> None:
             gz = len(body) > GZIP_MIN and _accepts_gzip(self.headers.get("Accept-Encoding"))
             if gz:
                 body = gzip.compress(body, compresslevel=5)
@@ -1036,6 +1049,8 @@ def make_handler(state: AppState):
             self.send_header("Vary", "Accept-Encoding")
             self.send_header("Cache-Control", "no-store")
             for k, v in SECURITY_HEADERS.items():
+                if nonce and k == "Content-Security-Policy":
+                    v = CSP.format(nonce=f" 'nonce-{nonce}'")
                 self.send_header(k, v)
             self.end_headers()
             self.wfile.write(body)
@@ -1057,6 +1072,19 @@ def make_handler(state: AppState):
             self._send(403, b"forbidden", "text/plain")
             return False
 
+        def _serve_page(self, name: str) -> None:
+            nonce = secrets.token_urlsafe(16)
+            body = _page(name, nonce=nonce, token=state.token)
+            self._send(200, body, "text/html; charset=utf-8", nonce=nonce)
+
+        def _token_ok(self) -> bool:
+            """Changes must come from the page this server served (it alone knows the token)."""
+            if secrets.compare_digest(self.headers.get(TOKEN_HEADER) or "", state.token):
+                return True
+            _refused("token", "missing" if not self.headers.get(TOKEN_HEADER) else "wrong", self.path)
+            self._json({"error": "forbidden"}, 403)
+            return False
+
         def _origin_ok(self) -> bool:
             """Refuse requests sent by another web page (it would carry that page's Origin)."""
             origin = self.headers.get("Origin")
@@ -1071,7 +1099,7 @@ def make_handler(state: AppState):
                 return
             state.last_ping = time.monotonic()
             if self.path in ("/", "/index.html"):
-                self._send(200, _page(), "text/html; charset=utf-8")
+                self._serve_page("static/index.html")
             elif self.path == "/api/data":
                 try:
                     data = state.build()
@@ -1154,7 +1182,7 @@ def make_handler(state: AppState):
             elif self.path == "/api/reward":
                 self._json(state.reward_status())
             elif self.path == "/mini":
-                self._send(200, _page("static/mini.html"), "text/html; charset=utf-8")
+                self._serve_page("static/mini.html")
             elif self.path == "/api/update":
                 self._json(state.check_for_update())
             elif self.path == "/api/version":
@@ -1200,6 +1228,9 @@ def make_handler(state: AppState):
             if length > MAX_BODY:
                 self.close_connection = True
                 self._json({"error": "That file is too large to be a Warframe inventory."}, 413)
+                return
+            if not self._token_ok():
+                self.close_connection = True  # the body was not read
                 return
             body = self.rfile.read(length) if length else b""
             try:
@@ -1419,14 +1450,20 @@ def _running_instance(settings: Settings) -> int | None:
         return None
 
 
-def _raise_running(port: int) -> bool:
+def _raise_running(port: int, settings: Settings) -> bool:
     """Ask a running app to bring its own window forward. False if it has none."""
     import urllib.request
 
     from .window import allow_other_process_to_focus
 
     allow_other_process_to_focus()
-    req = urllib.request.Request(f"http://127.0.0.1:{port}/api/raise", data=b"", method="POST")
+    try:  # the running app wrote its launch token into the lock file
+        token = str(json.loads((settings.home / "app.lock").read_text(encoding="utf-8")).get("token") or "")
+    except (OSError, ValueError, AttributeError):
+        return False
+    req = urllib.request.Request(
+        f"http://127.0.0.1:{port}/api/raise", data=b"", method="POST", headers={TOKEN_HEADER: token}
+    )
     try:
         with urllib.request.urlopen(req, timeout=3) as r:
             return bool(json.loads(r.read()).get("native"))
@@ -1450,7 +1487,7 @@ def run_app(
     existing = _running_instance(settings) if open_window and not port else None
     if existing:
         # a second double-click: show the app that is already running instead of starting another
-        if not _raise_running(existing):
+        if not _raise_running(existing, settings):
             _open_window(f"http://127.0.0.1:{existing}/", settings)
         return
     state = AppState(settings)
@@ -1459,7 +1496,8 @@ def run_app(
     lock = settings.home / "app.lock"
     if open_window:
         with contextlib.suppress(OSError):
-            lock.write_text(json.dumps({"port": server.server_port, "pid": os.getpid()}), encoding="utf-8")
+            info = {"port": server.server_port, "pid": os.getpid(), "token": state.token}
+            atomic_write_text(lock, json.dumps(info))
     print(f"OpenWarframe is running at {url}  (close the window to stop)")
     if open_window:  # a headless server (tests, the CI smoke test) builds on first request instead
         threading.Thread(target=state.refresh_on_open, daemon=True).start()  # warm up, refresh old data

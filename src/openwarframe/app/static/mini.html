@@ -79,7 +79,7 @@ ol .w{color:var(--muted)}
   }
   comfort(); setInterval(comfort, 15000);
   function poll(){ fetch("/api/reward").then(function(r){return r.json()}).then(draw).catch(function(){ document.getElementById("state").textContent="OpenWarframe is not running."; }); }
-  document.getElementById("now").onclick=function(){ fetch("/api/reward/capture",{method:"POST"}).then(function(r){return r.json()}).then(draw).catch(function(){}); };
+  document.getElementById("now").onclick=function(){ fetch("/api/reward/capture",{method:"POST",headers:{"X-OpenWarframe-Token":(document.querySelector('meta[name="openwarframe-token"]')||{}).content||""}}).then(function(r){return r.json()}).then(draw).catch(function(){}); };
   poll(); setInterval(poll, 1000);
 })();
 </script>

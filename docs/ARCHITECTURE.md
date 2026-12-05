@@ -53,7 +53,7 @@ Principles the code keeps to:
 | `report/` | `build.py` turns a snapshot (+ inventory) into a `Report`; `model.py` is its pydantic schema, published as `docs/schema/account.schema.json`. |
 | `exports/` | One module per format, all rendering the same `Report`; `run.py` runs them and reports per-format failures. |
 | `guide/` | The mastery planner (`mastery.py`) over the curated knowledge base in `kb/` (`kb.py`, with staleness checks), and its HTML/PDF/Word output. |
-| `app/` | `server.py` (local HTTP server, 127.0.0.1 only, Host/Origin checks, CSP), `data.py` (everything the page shows), `farm.py`, `extras.py`, `live.py`, `rewards.py` (reward watcher thread), `hotkey.py` (Windows system-wide key for the reward helper), `updater.py` (in-app update: download from GitHub releases, SHA-256 check, a swap script that rolls back on failure), `window.py` (WebView2/WKWebView window and pop-out), `static/` (the page). |
+| `app/` | `server.py` (local HTTP server, 127.0.0.1 only, Host/Origin checks, launch token on changes, CSP with a script nonce), `data.py` (everything the page shows), `farm.py`, `extras.py`, `live.py`, `rewards.py` (reward watcher thread), `hotkey.py` (Windows system-wide key for the reward helper), `updater.py` (in-app update: download from GitHub releases, SHA-256 check, a swap script that rolls back on failure), `window.py` (WebView2/WKWebView window and pop-out), `static/` (the page). |
 | `live/` | Reward helper pieces: `eelog.py` (log events), `ocr.py` (window lookup, capture, OCR), `match.py` (fuzzy names, squad size, ranking), `reward.py`, `synthetic.py` (drawn test screens), `cli.py`. |
 | `builds/` | Build suggestions for guns and frames (see Builds below). |
 | `cli.py` | The Typer CLI; `main()` turns known failures into a one-line message. |
@@ -101,6 +101,7 @@ script scope, and tests read the same assembled page.
 
 The server answers only requests addressed to `127.0.0.1` or `localhost` by name and, for
 anything that reads account data or changes something, only from its own page (Origin).
+Changes (every POST) also need the launch token the server writes into the page.
 Refused requests are logged at most once a minute.
 
 ## Tests and builds

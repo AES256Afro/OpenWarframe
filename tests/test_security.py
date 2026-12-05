@@ -87,7 +87,9 @@ def test_consent_can_be_taken_back(server):  # noqa: F811
     base, state = server
     state.settings.extra["session_reader_ok"] = True
     assert json.loads(urllib.request.urlopen(base + "/api/data").read())["meta"]["session_ok"] is True
-    req = urllib.request.Request(base + "/api/consent/forget", data=b"", method="POST")
+    req = urllib.request.Request(
+        base + "/api/consent/forget", data=b"", method="POST", headers={"X-OpenWarframe-Token": state.token}
+    )
     assert json.loads(urllib.request.urlopen(req).read())["session_ok"] is False
     assert "session_reader_ok" not in load_settings(state.settings.home).extra
     assert json.loads(urllib.request.urlopen(base + "/api/data").read())["meta"]["session_ok"] is False

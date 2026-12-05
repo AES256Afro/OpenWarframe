@@ -119,48 +119,142 @@ def download(release: dict, kind: str, folder: Path, *, client: httpx.Client | N
     return target
 
 
+LOG_NAME = "update.log"  # next to the download; says what happened if an update failed
+BACKUP_NAME = ".update-backup"  # inside the app folder, so moving files there never crosses drives
+
+
 def windows_zip_script(zip_path: Path, app_dir: Path, pid: int) -> str:
-    """PowerShell that waits for the app to close, swaps its folder's files and starts it again."""
+    """PowerShell that waits for the app to close, swaps its folder's files and starts it again.
+
+    The old files are moved aside first and only deleted once the new ones are in place. If
+    anything fails, the files it put in are removed, the old ones are moved back, and the old
+    app is started again, so a failed update never leaves the player without a working app.
+    """
 
     def q(p: Path | str) -> str:
         return "'" + str(p).replace("'", "''") + "'"
 
     return f"""$ErrorActionPreference = 'Stop'
 $Host.UI.RawUI.WindowTitle = 'Updating OpenWarframe'
-Write-Host 'Updating OpenWarframe. This window closes by itself.'
-try {{ Wait-Process -Id {pid} -Timeout 60 -ErrorAction SilentlyContinue }} catch {{}}
 $zip = {q(zip_path)}
 $app = {q(app_dir)}
 $tmp = Join-Path (Split-Path $zip) 'unpacked'
-if (Test-Path $tmp) {{ Remove-Item $tmp -Recurse -Force }}
-Expand-Archive -Path $zip -DestinationPath $tmp -Force
-$new = Join-Path $tmp 'OpenWarframe'
-if (-not (Test-Path (Join-Path $new 'OpenWarframe.exe'))) {{ throw 'The update zip has no OpenWarframe.exe' }}
-if (Test-Path (Join-Path $app '_internal')) {{ Remove-Item (Join-Path $app '_internal') -Recurse -Force }}
-Copy-Item -Path (Join-Path $new '*') -Destination $app -Recurse -Force
-Remove-Item $tmp -Recurse -Force
+$log = Join-Path (Split-Path $zip) '{LOG_NAME}'
+$backup = Join-Path $app '{BACKUP_NAME}'
+function Say($msg) {{
+  Write-Host $msg
+  try {{ Add-Content -LiteralPath $log -Value ((Get-Date -Format s) + ' ' + $msg) }} catch {{}}
+}}
+function Wait-Key {{ try {{ [void](Read-Host 'Press Enter to close this window') }} catch {{}} }}
+Say 'Updating OpenWarframe. This window closes by itself.'
+try {{ Wait-Process -Id {pid} -Timeout 60 -ErrorAction SilentlyContinue }} catch {{}}
+if (Get-Process -Id {pid} -ErrorAction SilentlyContinue) {{
+  Say 'OpenWarframe did not close, so the update was not installed. Close it and try the update again.'
+  Wait-Key
+  exit 1
+}}
+$names = @()
+$existed = @{{}}
+$moved = @()
+try {{
+  if (Test-Path -LiteralPath $tmp) {{ Remove-Item -LiteralPath $tmp -Recurse -Force }}
+  Expand-Archive -LiteralPath $zip -DestinationPath $tmp -Force
+  $new = Join-Path $tmp 'OpenWarframe'
+  if (-not (Test-Path -LiteralPath (Join-Path $new 'OpenWarframe.exe'))) {{ throw 'The update zip has no OpenWarframe.exe' }}
+  if (Test-Path -LiteralPath $backup) {{
+    # an earlier update was stopped part way: put back anything only the backup still has
+    foreach ($b in Get-ChildItem -LiteralPath $backup -Force) {{
+      if (-not (Test-Path -LiteralPath (Join-Path $app $b.Name))) {{ Move-Item -LiteralPath $b.FullName -Destination $app }}
+    }}
+    Remove-Item -LiteralPath $backup -Recurse -Force
+  }}
+  New-Item -ItemType Directory -Path $backup | Out-Null
+  $names = @(Get-ChildItem -LiteralPath $new -Force | ForEach-Object {{ $_.Name }})
+  foreach ($n in $names) {{ $existed[$n] = Test-Path -LiteralPath (Join-Path $app $n) }}
+  foreach ($n in $names) {{
+    if ($existed[$n]) {{ Move-Item -LiteralPath (Join-Path $app $n) -Destination $backup; $moved += $n }}
+  }}
+  foreach ($n in $names) {{ Copy-Item -LiteralPath (Join-Path $new $n) -Destination $app -Recurse -Force }}
+}} catch {{
+  Say ('The update failed: ' + $_.Exception.Message)
+  foreach ($n in $names) {{
+    $t = Join-Path $app $n
+    if ((-not $existed[$n]) -or ($moved -contains $n)) {{
+      if (Test-Path -LiteralPath $t) {{ Remove-Item -LiteralPath $t -Recurse -Force -ErrorAction SilentlyContinue }}
+    }}
+  }}
+  $lost = @()
+  foreach ($n in $moved) {{
+    try {{ Move-Item -LiteralPath (Join-Path $backup $n) -Destination $app }} catch {{ $lost += $n }}
+  }}
+  if ($lost.Count -eq 0) {{
+    Remove-Item -LiteralPath $backup -Recurse -Force -ErrorAction SilentlyContinue
+    Say 'Your previous version was put back. Download the update from the releases page to install it by hand.'
+    $exe = Join-Path $app 'OpenWarframe.exe'
+    if (Test-Path -LiteralPath $exe) {{ Start-Process -FilePath $exe -WorkingDirectory $app }}
+  }} else {{
+    Say ('Some files could not be put back: ' + ($lost -join ', ') + '. They are in ' + $backup + '. Download the release from the releases page and unzip it over ' + $app + '.')
+  }}
+  Wait-Key
+  exit 1
+}}
+Remove-Item -LiteralPath $backup -Recurse -Force -ErrorAction SilentlyContinue
+Remove-Item -LiteralPath $tmp -Recurse -Force -ErrorAction SilentlyContinue
+Say 'Update installed.'
 Start-Process -FilePath (Join-Path $app 'OpenWarframe.exe') -WorkingDirectory $app
 """
 
 
 def mac_script(zip_path: Path, app_bundle: Path, pid: int) -> str:
-    """sh that waits for the app to quit, replaces the bundle and opens it."""
+    """sh that waits for the app to quit, replaces the bundle and opens it.
+
+    The new bundle is copied next to the old one first, then the two are swapped with renames
+    on the same volume. If anything fails the old bundle stays (or is put back) and is reopened.
+    """
 
     def q(p: Path | str) -> str:
         return "'" + str(p).replace("'", "'\\''") + "'"
 
+    staged = app_bundle.with_name(app_bundle.name + ".updating")
+    old = app_bundle.with_name(app_bundle.name + ".previous")
     return f"""#!/bin/sh
-set -e
-while kill -0 {pid} 2>/dev/null; do sleep 0.5; done
 tmp={q(zip_path.parent / "unpacked")}
-rm -rf "$tmp"
-ditto -x -k {q(zip_path)} "$tmp"
-test -d "$tmp/OpenWarframe.app"
-rm -rf {q(app_bundle)}
-ditto "$tmp/OpenWarframe.app" {q(app_bundle)}
-xattr -dr com.apple.quarantine {q(app_bundle)} 2>/dev/null || true
-rm -rf "$tmp"
-open {q(app_bundle)}
+app={q(app_bundle)}
+staged={q(staged)}
+old={q(old)}
+log={q(zip_path.parent / LOG_NAME)}
+say() {{ echo "$(date '+%Y-%m-%dT%H:%M:%S') $1" >> "$log" 2>/dev/null; echo "$1"; }}
+fail() {{
+  say "The update failed: $1"
+  rm -rf "$staged" "$tmp"
+  if [ ! -d "$app" ] && [ -d "$old" ]; then mv "$old" "$app"; fi
+  if [ -d "$app" ]; then
+    say "Your previous version was kept. Download the update from the releases page to install it by hand."
+    osascript -e 'display alert "OpenWarframe could not update" message "Your previous version was kept. Download the update from the releases page to install it by hand."' >/dev/null 2>&1 || true
+    open "$app"
+  else
+    osascript -e 'display alert "OpenWarframe could not update" message "Download OpenWarframe again from the releases page."' >/dev/null 2>&1 || true
+  fi
+  exit 1
+}}
+waited=0
+while kill -0 {pid} 2>/dev/null; do
+  sleep 0.5
+  waited=$((waited + 1))
+  [ "$waited" -lt 120 ] || fail "OpenWarframe did not close"
+done
+# an earlier update was stopped between the two renames: the old bundle is the only copy
+if [ ! -d "$app" ] && [ -d "$old" ]; then mv "$old" "$app" || fail "the old version could not be put back"; fi
+rm -rf "$tmp" "$staged" "$old"
+ditto -x -k {q(zip_path)} "$tmp" || fail "the download could not be unpacked"
+[ -d "$tmp/OpenWarframe.app" ] || fail "the download has no OpenWarframe.app"
+ditto "$tmp/OpenWarframe.app" "$staged" || fail "the new version could not be copied"
+mv "$app" "$old" || fail "the old version could not be moved aside"
+mv "$staged" "$app" || fail "the new version could not be put in place"
+rm -rf "$old" "$tmp"
+xattr -dr com.apple.quarantine "$app" 2>/dev/null || true
+say "Update installed."
+open "$app"
 """
 
 

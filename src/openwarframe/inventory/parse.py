@@ -82,23 +82,48 @@ def _date(v) -> str | None:
     try:
         ms = int(v["$date"]["$numberLong"])
         return datetime.fromtimestamp(ms / 1000, UTC).isoformat()
-    except (KeyError, TypeError, ValueError):
+    except (KeyError, TypeError, ValueError, OverflowError, OSError):
         return None
 
 
+def _rows(data: dict, section: str) -> list[dict]:
+    """The rows of one inventory section that are objects; anything else is skipped."""
+    v = data.get(section)
+    return [e for e in v if isinstance(e, dict)] if isinstance(v, list) else []
+
+
+def _type(e: dict) -> str | None:
+    t = e.get("ItemType")
+    return t if isinstance(t, str) and t else None
+
+
+def _count(v) -> int:
+    """A count or XP value as a whole number; 0 when it is missing or not a number."""
+    n = _amount(v)
+    if n is None and isinstance(v, str):
+        try:
+            n = int(float(v))
+        except ValueError:
+            n = None
+    return n if n is not None and n > 0 else 0
+
+
 def parse_inventory(data: dict, *, source: str = "file") -> Inventory:
-    if "Suits" not in data and "MiscItems" not in data:
-        raise ValueError("this does not look like a Warframe inventory (no Suits or MiscItems section)")
+    if not isinstance(data, dict) or ("Suits" not in data and "MiscItems" not in data):
+        raise ValueError(
+            "This does not look like a Warframe inventory (it has no Suits or MiscItems section). "
+            "Use Get inventory in the app, or load the inventory JSON file the game data tools save."
+        )
     inv = Inventory(loaded_at=datetime.now(UTC), source=source)
     for section in EQUIPMENT_SECTIONS:
-        for e in data.get(section) or []:
-            t = e.get("ItemType")
+        for e in _rows(data, section):
+            t = _type(e)
             if not t:
                 continue
             inv.equipment[t] = inv.equipment.get(t, 0) + 1
-            inv.equipment_xp[t] = max(inv.equipment_xp.get(t, 0), int(e.get("XP") or 0))
-    for e in data.get("MiscItems") or []:
-        t, n = e.get("ItemType"), int(e.get("ItemCount") or 0)
+            inv.equipment_xp[t] = max(inv.equipment_xp.get(t, 0), _count(e.get("XP")))
+    for e in _rows(data, "MiscItems"):
+        t, n = _type(e), _count(e.get("ItemCount"))
         if not t or n <= 0:
             continue
         inv.misc[t] = inv.misc.get(t, 0) + n
@@ -107,22 +132,25 @@ def parse_inventory(data: dict, *, source: str = "file") -> Inventory:
             inv.relics.setdefault(base, {})
             ref = refinement_of(t)
             inv.relics[base][ref] = inv.relics[base].get(ref, 0) + n
-    for e in data.get("Recipes") or []:
-        t, n = e.get("ItemType"), int(e.get("ItemCount") or 0)
+    for e in _rows(data, "Recipes"):
+        t, n = _type(e), _count(e.get("ItemCount"))
         if t and n > 0:
             inv.recipes[t] = inv.recipes.get(t, 0) + n
-    for e in data.get("PendingRecipes") or []:
-        inv.pending.append({"recipe": e.get("ItemType"), "ready_at": _date(e.get("CompletionDate"))})
-    for e in data.get("RawUpgrades") or []:
-        t, n = e.get("ItemType"), int(e.get("ItemCount") or 0)
+    for e in _rows(data, "PendingRecipes"):
+        t = _type(e)
+        if t:
+            inv.pending.append({"recipe": t, "ready_at": _date(e.get("CompletionDate"))})
+    for e in _rows(data, "RawUpgrades"):
+        t, n = _type(e), _count(e.get("ItemCount"))
         if t and n > 0:
             inv.mods.setdefault(t, {"unranked": 0, "ranks": []})["unranked"] += n
-    for e in data.get("Upgrades") or []:
-        t = e.get("ItemType")
+    for e in _rows(data, "Upgrades"):
+        t = _type(e)
         if not t:
             continue
         try:
-            lvl = int(json.loads(e.get("UpgradeFingerprint") or "{}").get("lvl", 0))
+            fp = e.get("UpgradeFingerprint")
+            lvl = _count((json.loads(fp) if isinstance(fp, str) else fp or {}).get("lvl", 0))
         except (ValueError, AttributeError, TypeError):
             lvl = 0
         inv.mods.setdefault(t, {"unranked": 0, "ranks": []})["ranks"].append(lvl)

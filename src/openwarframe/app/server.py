@@ -15,6 +15,7 @@ import json
 import logging
 import os
 import re
+import shutil
 import subprocess
 import sys
 import threading
@@ -144,9 +145,11 @@ class AppState:
             update_codex(self.settings)
             self.codex_warning = None
         except PermissionError:
+            log.warning("codex update could not replace the database file", exc_info=True)
             return (
-                "The game database is out of date but is in use by another OpenWarframe window. "
-                "Close every OpenWarframe window, then open it again."
+                "The game database is out of date but the file stayed in use, so it could not be "
+                "replaced. Close every OpenWarframe window (and the command-line tool, if it is "
+                "running), then open OpenWarframe again."
             )
         except Exception as exc:  # noqa: BLE001
             if have >= READABLE_FROM:
@@ -224,7 +227,9 @@ class AppState:
             self.cache, self.cache_fp = data, fp
             return self.cache
 
-    def fetch_prices(self, ids: list[str], limit: int = 80, kind: str = "relics") -> dict:
+    def fetch_prices(
+        self, ids: list[str], limit: int = 80, kind: str = "relics", stats: dict | None = None
+    ) -> dict:
         """Lowest and typical sell price on warframe.market for up to `limit` rows (cached 6 h)."""
         from ..http import CachedClient
         from ..sources.static.market import top_prices
@@ -240,6 +245,8 @@ class AppState:
         bases = self._price_bases({s for s in slugs.values() if s})
         client = CachedClient(self.settings.cache_dir)
         out: dict[str, dict] = {}
+        failed = 0
+        rate_limited = False
         try:
             for rid in ids[:limit]:
                 slug = slugs.get(rid)
@@ -252,8 +259,10 @@ class AppState:
                     price = top_prices(client, slug, **bases.get(slug, {}))
                 except Exception as exc:  # noqa: BLE001
                     log.warning("price for %s failed: %s", slug, exc)
+                    failed += 1
                     status = getattr(getattr(exc, "response", None), "status_code", None)
                     if status == 429:  # rate limited: return what we have instead of waiting minutes
+                        rate_limited = True
                         break
                     continue
                 finally:
@@ -263,9 +272,12 @@ class AppState:
                 self.prices[rid] = out[rid] = price
         finally:
             client.close()
-        for r in rows_:
-            if r.get("id") in self.prices:
-                r["price"] = self.prices[r["id"]]["typical"]
+        with self.lock:  # these rows live in the shared cache that /api/data serialises
+            for r in rows_:
+                if r.get("id") in self.prices:
+                    r["price"] = self.prices[r["id"]]["typical"]
+        if stats is not None:  # so the page can tell "no prices" from "no connection"
+            stats.update(failed=failed, rate_limited=rate_limited)
         return out
 
     def _price_bases(self, slugs: set[str]) -> dict[str, dict]:
@@ -278,7 +290,8 @@ class AppState:
             return {}
         out: dict[str, dict] = {}
         try:
-            conn = sqlite3.connect(f"file:{self.settings.codex_path.as_posix()}?mode=ro", uri=True)
+            # as_uri escapes "#", "%" and spaces, which a plain f"file:{path}" would misread
+            conn = sqlite3.connect(self.settings.codex_path.resolve().as_uri() + "?mode=ro", uri=True)
             try:
                 for slug, tags in conn.execute("SELECT slug, tags FROM market_item"):
                     if slug in slugs:
@@ -309,14 +322,13 @@ class AppState:
         """Every known way to get one item, its blueprint and parts (for the item details)."""
         from ..codex import Codex
         from ..codex.howto import how_to_get
-        from ..inventory import load_inventory
 
         if not uid or not self.settings.codex_path.exists():
             return {"error": "No game data yet."}
         owned: dict[str, int] = {}
-        if self.inventory_path.exists():
-            with contextlib.suppress(Exception):  # a damaged inventory only loses the "you have" marks
-                owned = {r: sum(c.values()) for r, c in load_inventory(self.inventory_path).relics.items()}
+        inv = self.inventory_or_none("relic details")  # a damaged inventory only loses the "you have" marks
+        if inv:
+            owned = {r: sum(c.values()) for r, c in inv.relics.items()}
         with Codex(self.settings.codex_path) as codex:
             if codex.item(uid) is None:
                 return {"error": "That item isn't in the game data."}
@@ -432,15 +444,13 @@ class AppState:
         from ..builds.search import suggest
         from ..builds.weapons import NotAGun
         from ..codex import Codex
-        from ..inventory import load_inventory
 
         if not uid or not self.settings.codex_path.exists():
             return {"error": "No game data yet."}
         owned = None
-        if owned_only and self.inventory_path.exists():
-            with contextlib.suppress(Exception):
-                inv = load_inventory(self.inventory_path)
-                owned = {u: max(m.get("ranks") or [0]) for u, m in inv.mods.items()}
+        inv = self.inventory_or_none("owned-only build") if owned_only else None
+        if inv:
+            owned = {u: max(m.get("ranks") or [0]) for u, m in inv.mods.items()}
         with Codex(self.settings.codex_path) as codex:
             try:
                 b = suggest(
@@ -489,16 +499,14 @@ class AppState:
         """A suggested mod build for one Warframe (builds.frames)."""
         from ..builds.frames import NotAFrame, suggest_frame
         from ..codex import Codex
-        from ..inventory import load_inventory
 
         if not uid or not self.settings.codex_path.exists():
             return {"error": "No game data yet."}
         owned = owned_shards = None
-        if owned_only and self.inventory_path.exists():
-            with contextlib.suppress(Exception):
-                inv = load_inventory(self.inventory_path)
-                owned = {u: max(m.get("ranks") or [0]) for u, m in inv.mods.items()}
-                owned_shards = {u: n for u, n in inv.misc.items() if "/NarmerSorties/ArchonCrystal" in u}
+        inv = self.inventory_or_none("owned-only build") if owned_only else None
+        if inv:
+            owned = {u: max(m.get("ranks") or [0]) for u, m in inv.mods.items()}
+            owned_shards = {u: n for u, n in inv.misc.items() if "/NarmerSorties/ArchonCrystal" in u}
         with Codex(self.settings.codex_path) as codex:
             try:
                 b = suggest_frame(
@@ -655,10 +663,11 @@ class AppState:
         try:
             file = download(rel, info["kind"], self.settings.home / "updates")
             launch(info["kind"], file)
-        except (UpdateError, OSError) as exc:
+        except Exception as exc:  # noqa: BLE001 - any failure must let the player try again
             self.updating = False
-            log.warning("update failed: %s", exc)
-            return {"error": str(exc), "url": info.get("url")}
+            log.warning("update failed", exc_info=not isinstance(exc, UpdateError))
+            msg = str(exc) if isinstance(exc, UpdateError) else friendly_error(exc, "install the update")
+            return {"error": msg, "url": info.get("url")}
         threading.Timer(1.5, self._quit_for_update).start()
         return {"ok": True, "latest": info["latest"]}
 
@@ -679,16 +688,12 @@ class AppState:
         from ..codex import Codex
         from ..exports import run_exports
         from ..exports.extras import export_folder, gather_extras
-        from ..inventory import load_inventory
         from ..report import build_report
 
         req = json.loads(body.decode("utf-8") or "{}")
         formats = [str(f) for f in req.get("formats") or ["xlsx", "dashboard", "guide", "json", "csv"]]
         s = self.settings
-        inv = None
-        if s.inventory_path.exists():
-            with contextlib.suppress(Exception):
-                inv = load_inventory(s.inventory_path)
+        inv = self.inventory_or_none("export")
         store = SnapshotStore(s.snapshots_dir)
         snap = store.load("latest")
         with Codex(s.codex_path) as codex:
@@ -828,20 +833,65 @@ class AppState:
         self._live = (key, time.monotonic(), answer)
         return answer
 
+    def inventory_or_none(self, purpose: str):
+        """The saved inventory, or None when there is none or it can't be read (logged, not raised).
+
+        Callers that can work without it (owned-only filters, "you have" marks, exports) use
+        this; ``build`` reports an unreadable inventory to the player itself.
+        """
+        from ..inventory import load_inventory
+
+        if not self.inventory_path.exists():
+            return None
+        try:
+            return load_inventory(self.inventory_path)
+        except Exception as exc:  # noqa: BLE001 - the feature carries on without it
+            log.warning("inventory unreadable, %s goes on without it: %s", purpose, exc)
+            return None
+
     @property
     def prefs_path(self) -> Path:
         return self.settings.home / "app-prefs.json"
 
     def get_prefs(self) -> dict:
         """Saved goals, ticks and settings, each the right type even if the file was damaged."""
+        path = self.prefs_path
         try:
-            data = json.loads(self.prefs_path.read_text(encoding="utf-8"))
-        except (OSError, ValueError):
+            data = json.loads(path.read_text(encoding="utf-8"))
+        except FileNotFoundError:
+            return {}
+        except OSError as exc:
+            log.warning("app-prefs.json could not be read: %s", exc)
+            return {}
+        except ValueError as exc:
+            self._keep_bad_prefs(f"it is not valid JSON ({exc})")
             return {}
         if not isinstance(data, dict):
+            self._keep_bad_prefs("it does not hold an object")
             return {}
         shapes = {"goals": list, "checks": dict, "settings": dict, "skipped": dict, "views": dict}
+        wrong = [k for k in shapes if k in data and not isinstance(data[k], shapes[k])]
+        if wrong:
+            # the next save would drop these keys for good, so keep the whole file first
+            self._keep_bad_prefs(f"{', '.join(wrong)} had the wrong type", copy=True)
         return {k: v for k, v in data.items() if k not in shapes or isinstance(v, shapes[k])}
+
+    def _keep_bad_prefs(self, why: str, *, copy: bool = False) -> None:
+        """Set a damaged prefs file aside so goals and ticks in it can still be recovered by hand."""
+        path = self.prefs_path
+        bad = path.with_name(f"app-prefs.bad-{time.strftime('%Y%m%d-%H%M%S')}.json")
+        try:
+            if copy:
+                if not any(path.parent.glob("app-prefs.bad-*.json")):  # once, not on every read
+                    shutil.copyfile(path, bad)
+                else:
+                    return
+            else:
+                path.replace(bad)
+        except OSError as exc:
+            log.warning("app-prefs.json is damaged (%s) and could not be set aside: %s", why, exc)
+            return
+        log.warning("app-prefs.json is damaged (%s); kept it as %s and started fresh", why, bad.name)
 
     def save_prefs(self, body: bytes, *, from_page: bool = False) -> dict:
         """Goals, checklist ticks and comfort settings, kept in the data folder.
@@ -1025,27 +1075,33 @@ def make_handler(state: AppState):
             elif self.path == "/api/data":
                 try:
                     data = state.build()
+                    caps = state.capabilities()
                     if isinstance(data.get("meta"), dict):
-                        data["meta"]["session_ok"] = state.session_ok
-                        data["meta"]["caps"] = state.capabilities()
-                        data["meta"]["codex_warning"] = state.codex_warning
                         checked = state.profile_checked()
-                        data["meta"]["profile_checked"] = checked.isoformat() if checked else None
+                        extra = {
+                            "session_ok": state.session_ok,
+                            "caps": caps,
+                            "codex_warning": state.codex_warning,
+                            "profile_checked": checked.isoformat() if checked else None,
+                        }
+                        # the cached data is shared between request threads: add to a copy, and
+                        # serialise under the lock that price lookups take to write prices into it
+                        with state.lock:
+                            body = json.dumps({**data, "meta": {**data["meta"], **extra}})
                     else:  # the setup screen needs to know what works here too
-                        data = {**data, "caps": state.capabilities()}
-                    self._json(data)
+                        body = json.dumps({**data, "caps": caps})
+                    self._send(200, body.encode("utf-8"), "application/json; charset=utf-8")
                 except Exception as exc:  # noqa: BLE001 - show the real problem instead of a dropped connection
                     log.exception("building app data failed")
-                    self._json(
-                        {"error": f"OpenWarframe hit a problem loading your data: {exc}", "can_update": True}
-                    )
+                    self._json({"error": friendly_error(exc, "load your data"), "can_update": True})
             elif self.path == "/api/status":
                 self._json({"status": state.status})
             elif self.path.split("?", 1)[0] == "/api/live":
                 try:
                     self._json(state.live(force="force=1" in self.path))
                 except Exception as exc:  # noqa: BLE001 - network trouble is shown in the app
-                    self._json({"error": f"Could not load the world state: {exc}"})
+                    log.warning("live data failed: %s", exc)
+                    self._json({"error": friendly_error(exc, "load the world state")})
             elif self.path == "/api/prefs":
                 self._json(state.get_prefs())
             elif urlsplit(self.path).path == "/api/frame-build":
@@ -1124,7 +1180,8 @@ def make_handler(state: AppState):
                 try:
                     self._json(state.names(ids))
                 except Exception as exc:  # noqa: BLE001
-                    self._json({"error": f"Could not look up names: {exc}"})
+                    log.warning("name lookup failed: %s", exc)
+                    self._json({"error": friendly_error(exc, "look up names")})
             else:
                 self._send(404, b"not found", "text/plain")
 
@@ -1158,7 +1215,10 @@ def make_handler(state: AppState):
                     if isinstance(req, list):
                         req = {"ids": req, "kind": "relics"}
                     ids = [str(i) for i in req.get("ids", [])]
-                    self._json(state.fetch_prices(ids, kind=str(req.get("kind", "relics"))))
+                    stats: dict = {}
+                    prices = state.fetch_prices(ids, kind=str(req.get("kind", "relics")), stats=stats)
+                    # ids are game paths starting with "/", so these keys never clash with one
+                    self._json({**prices, **stats})
                 elif self.path == "/api/prefs":
                     self._json(state.save_prefs(body, from_page=True))
                 elif self.path == "/api/reward/watch":
@@ -1203,10 +1263,24 @@ def make_handler(state: AppState):
                 elif self.path == "/api/codex/update":
                     from ..codex import update_codex
 
-                    with state.lock:
-                        update_codex(state.settings)
-                    with contextlib.suppress(Exception):  # names are a bonus: never fail the update
+                    try:
+                        with state.lock:
+                            update_codex(state.settings)
+                    except Exception as exc:  # noqa: BLE001 - the old database is untouched
+                        log.warning("game data update failed", exc_info=True)
+                        self._json(
+                            {
+                                "error": friendly_error(exc, "download game data")
+                                + " Your current data is unchanged.",
+                                "kept_data": True,
+                            },  # fmt: skip
+                            400,
+                        )
+                        return
+                    try:  # names are a bonus: never fail the update
                         state.refresh_names()
+                    except Exception as exc:  # noqa: BLE001
+                        log.warning("item names were not refreshed after the data update: %s", exc)
                     self._json(state.build(force=True))
                 elif self.path == "/api/update/install":
                     self._json(state.install_update())
@@ -1223,9 +1297,66 @@ def make_handler(state: AppState):
                 else:
                     self._json({"error": "not found"}, 404)
             except Exception as exc:  # noqa: BLE001 - shown to the user in the app
-                self._json({"error": str(exc)}, 400)
+                log.warning("%s failed", self.path, exc_info=True)
+                self._json({"error": friendly_error(exc)}, 400)
 
     return Handler
+
+
+class AppServer(ThreadingHTTPServer):
+    """The app's HTTP server. Errors a handler did not catch go to the log file.
+
+    The windowed build has no console, so the default (print to stderr) loses them.
+    """
+
+    daemon_threads = True
+
+    def handle_error(self, request, client_address) -> None:
+        log.exception("request from %s failed", client_address[0] if client_address else "?")
+
+
+def friendly_error(exc: BaseException, action: str = "") -> str:
+    """A message for the player that says what went wrong and what to do next.
+
+    The raw exception still goes to the log; this is what the page shows.
+    """
+    import httpx
+
+    from .updater import UpdateError
+
+    doing = f"Could not {action}" if action else "That didn't work"
+    if isinstance(exc, UpdateError):
+        return str(exc)
+    if isinstance(exc, json.JSONDecodeError):
+        return (
+            "That file isn't readable JSON, so nothing was loaded. Use Get inventory in the app, "
+            "or pick the inventory .json file again."
+        )
+    if isinstance(exc, httpx.TimeoutException):
+        return f"{doing}: the server took too long to answer. Check your connection and try again."
+    if isinstance(exc, httpx.HTTPStatusError):
+        code = exc.response.status_code
+        if code == 429:
+            return f"{doing}: the server asked us to slow down. Wait a minute and try again."
+        if code >= 500:
+            return f"{doing}: the server had a problem ({code}). Try again later."
+        return f"{doing}: the server refused the request ({code})."
+    if isinstance(exc, httpx.HTTPError):
+        return f"{doing}: no connection to the server. Check your internet connection and try again."
+    if isinstance(exc, PermissionError):
+        return (
+            f"{doing}: Windows would not let OpenWarframe write a file ({exc.filename or 'in its data folder'}). "
+            "Close other programs that may have it open, or check your antivirus, then try again."
+        )
+    if isinstance(exc, OSError) and getattr(exc, "errno", None) == 28:
+        return f"{doing}: the disk is full. Free up some space and try again."
+    if isinstance(exc, ValueError | KeyError | TypeError):
+        # our own validation messages are written for the player; Python's are not
+        msg = str(exc)
+        if msg and msg[:1].isupper() and msg.endswith((".", ")")):
+            return msg
+    text = str(exc) or type(exc).__name__
+    return f"{doing}. The details are in the log file ({text})."
 
 
 def _open_popout(url: str, settings: Settings) -> None:
@@ -1323,7 +1454,7 @@ def run_app(
             _open_window(f"http://127.0.0.1:{existing}/", settings)
         return
     state = AppState(settings)
-    server = ThreadingHTTPServer(("127.0.0.1", port), make_handler(state))
+    server = AppServer(("127.0.0.1", port), make_handler(state))
     url = f"http://127.0.0.1:{server.server_port}/"
     lock = settings.home / "app.lock"
     if open_window:

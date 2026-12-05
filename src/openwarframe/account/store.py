@@ -1,4 +1,4 @@
-"""Append-only snapshot store and diffs between snapshots."""
+"""Snapshot store (the newest 30 plus one a week are kept) and diffs between snapshots."""
 
 from __future__ import annotations
 
@@ -12,6 +12,8 @@ from .model import Snapshot
 
 log = logging.getLogger(__name__)
 
+KEEP_RECENT = 30  # every snapshot this new is kept; older ones thin out to one per week
+
 
 class SnapshotStore:
     def __init__(self, directory: Path) -> None:
@@ -22,7 +24,33 @@ class SnapshotStore:
         stamp = snapshot.taken_at.strftime("%Y-%m-%dT%H%M%SZ")
         path = self.directory / f"{stamp}.json"
         atomic_write_text(path, snapshot.model_dump_json(indent=1))
+        self.prune()
         return path
+
+    def prune(self, *, keep_recent: int = KEEP_RECENT) -> int:
+        """Delete old snapshots, keeping the newest ``keep_recent`` and the newest of every
+        older ISO week, so the history stays useful without growing forever. Returns how many
+        were removed; files whose names are not snapshot stamps are left alone."""
+        dated = []
+        for p in self.list():
+            try:
+                dated.append((p, datetime.strptime(p.stem, "%Y-%m-%dT%H%M%SZ")))
+            except ValueError:
+                continue
+        older = dated[:-keep_recent] if keep_recent else dated
+        weeks_kept: set[tuple[int, int]] = set()
+        removed = 0
+        for p, when in reversed(older):  # newest first, so the newest of each week stays
+            week = when.isocalendar()[:2]
+            if week not in weeks_kept:
+                weeks_kept.add(week)
+                continue
+            try:
+                p.unlink()
+                removed += 1
+            except OSError as exc:
+                log.warning("could not remove old snapshot %s: %s", p.name, exc)
+        return removed
 
     def list(self) -> list[Path]:
         return sorted(self.directory.glob("*.json"))

@@ -50,6 +50,11 @@ INTRINSIC_POINT = 1000  # the profile stores point pools in thousandths of a poi
 STARCHART_MASTERY_NODES = 241
 STARCHART_MASTERY_TOTAL = 14_569
 JUNCTION_MASTERY = 1000
+# Tau system (Update 45): each Fornax and Perita node gives 1,000 the first time and 1,000
+# more on the Steel Path (patch notes 45.0; wiki Fornax and Perita node tables, 2026-12-12).
+# They are counted apart from the Origin average above.
+TAU_NODE_MASTERY = 1000
+TAU_NODE_PREFIX = "TauNode"
 WIKI = "https://wiki.warframe.com/w/"
 _CAMEL = re.compile(r"(?<=[a-z0-9])(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z])")
 
@@ -309,8 +314,14 @@ def build_report(
     intrinsic_ranks = sum(v for k, v in p.intrinsics.items() if k.startswith("LPS_"))
     from_intrinsics = intrinsic_ranks * INTRINSIC_MASTERY_PER_RANK
     from_items = sum(i.mastery_xp for i in p.items)
-    from_starchart = starchart_mastery(sc_done)
-    from_steel_path = starchart_mastery(sum(1 for n in nodes if n.steel_path))
+    tau = [n for n in nodes if n.node.startswith(TAU_NODE_PREFIX)]
+    origin = [n for n in nodes if not n.node.startswith(TAU_NODE_PREFIX)]
+    tau_done = sum(1 for n in tau if n.completed)
+    tau_sp_done = sum(1 for n in tau if n.steel_path)
+    from_starchart = starchart_mastery(sum(1 for n in origin if n.completed)) + TAU_NODE_MASTERY * tau_done
+    from_steel_path = (
+        starchart_mastery(sum(1 for n in origin if n.steel_path)) + TAU_NODE_MASTERY * tau_sp_done
+    )
     junctions = [n for n in p.nodes if n.node.endswith("Junction")]
     from_junctions = JUNCTION_MASTERY * (len(junctions) + sum(1 for n in junctions if n.steel_path))
     visible = from_items + from_intrinsics
@@ -326,11 +337,15 @@ def build_report(
         from_junctions=from_junctions,
         junctions_done=len(junctions),
         steel_path_junctions_done=sum(1 for n in junctions if n.steel_path),
+        tau_nodes_done=tau_done,
+        tau_steel_path_done=tau_sp_done,
+        tau_nodes_total=len(tau),
         estimated_total=visible + from_starchart + from_steel_path + from_junctions,
         note="Items and intrinsics are computed from the profile. The estimated total adds star chart and "
-        f"Steel Path nodes (about {STARCHART_MASTERY_TOTAL // STARCHART_MASTERY_NODES} each, "
-        f"{STARCHART_MASTERY_TOTAL:,} for all {STARCHART_MASTERY_NODES}) and junctions "
-        f"({JUNCTION_MASTERY:,} each); it is an estimate, not the in-game figure.",
+        f"Steel Path nodes (Origin system: about {STARCHART_MASTERY_TOTAL // STARCHART_MASTERY_NODES} each, "
+        f"{STARCHART_MASTERY_TOTAL:,} for all {STARCHART_MASTERY_NODES}; Tau system: "
+        f"{TAU_NODE_MASTERY:,} each) and junctions ({JUNCTION_MASTERY:,} each); it is an estimate, "
+        "not the in-game figure.",
     )
 
     # -- syndicates, achievements, intrinsics, usage ----------------------------------

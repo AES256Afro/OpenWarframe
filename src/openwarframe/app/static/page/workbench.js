@@ -182,7 +182,7 @@ function wbFrameExtras(spec, cat){
   h+='<fieldset class="wb-fs"><legend>Capacity</legend><label><input type="checkbox" data-wbk="reactor"'+(spec.reactor?' checked':'')+'> Orokin Reactor installed (60 capacity, 30 without)</label></fieldset>';
   return h;
 }
-var WB_TARGETS=[["","Any enemy"],["Grineer","Grineer"],["Corpus","Corpus"],["Infested","Infested"],["Orokin","Corrupted (Orokin)"],["Murmur","The Murmur"],["Sentient","Sentient"],["Scaldra","Scaldra"],["Techrot","Techrot"]];
+var WB_TARGETS=[["","Any enemy"],["Grineer","Grineer"],["Corpus","Corpus"],["Infested","Infested"],["Orokin","Corrupted (Orokin)"],["Murmur","The Murmur"],["Sentient","Sentient"],["Scaldra","Scaldra"],["Techrot","Techrot"],["Fornax Drowners","Fornax Drowners (Tau)"],["Sump Dazannah","Sump Dazannah (Tau)"]];
 function wbWeaponExtras(spec, cat){
   var inv=!!DATA.meta.inventory, c=spec.context, h='';
   h+='<fieldset class="wb-fs"><legend>Judged against</legend>';

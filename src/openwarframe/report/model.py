@@ -27,11 +27,14 @@ class MasteryEstimate(BaseModel):
     from_items: int
     from_intrinsics: int
     visible_total: int  # items + intrinsics
-    from_starchart: int = 0  # estimate: completed nodes x average node mastery
+    from_starchart: int = 0  # estimate: Origin nodes x average node mastery + Tau nodes x 1,000
     from_steel_path: int = 0  # estimate: same, for Steel Path completions
     from_junctions: int = 0  # 1000 per junction, normal and Steel Path
     junctions_done: int = 0  # junctions cleared on the normal star chart
     steel_path_junctions_done: int = 0  # junctions cleared on the Steel Path
+    tau_nodes_done: int = 0  # Fornax and Perita nodes cleared (1,000 each, in from_starchart)
+    tau_steel_path_done: int = 0  # the same on the Steel Path (in from_steel_path)
+    tau_nodes_total: int = 0  # Tau nodes that give mastery
     estimated_total: int = 0  # visible_total + star chart + Steel Path + junctions
     note: str
 

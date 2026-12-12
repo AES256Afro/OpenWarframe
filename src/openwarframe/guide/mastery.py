@@ -19,7 +19,13 @@ from pydantic import BaseModel, Field
 
 from ..account.model import SUIT_CATEGORIES
 from ..account.parse import MAX_RANK, max_rank
-from ..report.build import STARCHART_MASTERY_NODES, STARCHART_MASTERY_TOTAL, rank_threshold
+from ..report.build import (
+    STARCHART_MASTERY_NODES,
+    STARCHART_MASTERY_TOTAL,
+    TAU_NODE_MASTERY,
+    TAU_NODE_PREFIX,
+    rank_threshold,
+)
 from ..report.model import DROPS, Report
 from .kb import MasteryKB
 
@@ -371,10 +377,27 @@ def intrinsic_units(report: Report) -> list[Unit]:
     return now + [u for _, u in later]
 
 
+def tau_units(report: Report, route: str) -> list[Unit]:
+    """Fornax and Perita nodes not cleared yet, 1,000 each (``route`` steel_path: on the Steel
+    Path). They need the Tau quest, so they say so."""
+    sp = route == "steel_path"
+    tau = [n for n in report.nodes if n.node.startswith(TAU_NODE_PREFIX)]
+    left = [n for n in tau if not (n.steel_path if sp else n.completed)]
+    suffix = " (Steel Path)" if sp else ""
+    detail = "Tau system: open it with the Tau quest." if not sp else "Tau system, Steel Path."
+    return [
+        Unit(route=route, label=f"{n.name} ({n.planet}){suffix}", mastery=TAU_NODE_MASTERY, detail=detail)
+        for n in left
+    ]
+
+
+def _origin_left(done_all: int, tau_done: int) -> int:
+    return STARCHART_MASTERY_NODES - min(max(0, done_all - tau_done), STARCHART_MASTERY_NODES)
+
+
 def starchart_units(report: Report, block: int = 20) -> list[Unit]:
     """Normal star chart nodes and junctions not cleared yet (each counts once)."""
-    done = min(report.headline.starchart_done, STARCHART_MASTERY_NODES)
-    left = STARCHART_MASTERY_NODES - done
+    left = _origin_left(report.headline.starchart_done, report.mastery.tau_nodes_done)
     per_node = STARCHART_MASTERY_TOTAL / STARCHART_MASTERY_NODES
     units: list[Unit] = []
     while left > 0:
@@ -383,12 +406,11 @@ def starchart_units(report: Report, block: int = 20) -> list[Unit]:
         left -= n
     for _ in range(max(0, JUNCTIONS - report.mastery.junctions_done)):
         units.append(Unit(route="starchart", label="Junction", mastery=JUNCTION_MASTERY))
-    return units
+    return units + tau_units(report, "starchart")
 
 
 def steel_path_units(report: Report, block: int = 20) -> list[Unit]:
-    done = min(report.headline.steel_path_done, STARCHART_MASTERY_NODES)
-    left = STARCHART_MASTERY_NODES - done
+    left = _origin_left(report.headline.steel_path_done, report.mastery.tau_steel_path_done)
     units: list[Unit] = []
     per_node = STARCHART_MASTERY_TOTAL / STARCHART_MASTERY_NODES
     while left > 0:
@@ -398,7 +420,7 @@ def steel_path_units(report: Report, block: int = 20) -> list[Unit]:
     # each junction is worth 1,000 once more on the Steel Path
     for _ in range(max(0, JUNCTIONS - report.mastery.steel_path_junctions_done)):
         units.append(Unit(route="steel_path", label="Junction (Steel Path)", mastery=JUNCTION_MASTERY))
-    return units
+    return units + tau_units(report, "steel_path")
 
 
 def build_queue(report: Report, kb: MasteryKB) -> list[Unit]:
@@ -555,7 +577,9 @@ def build_mastery_plan(report: Report, kb: MasteryKB, *, now: datetime | None = 
     extended_missing = sum(
         1 for u in queue if u.route == "extended" and not u.label.endswith("(Forma to 40)")
     )
-    sp_left = max(0, STARCHART_MASTERY_NODES - report.headline.steel_path_done)
+    sp_left = _origin_left(report.headline.steel_path_done, report.mastery.tau_steel_path_done) + max(
+        0, report.mastery.tau_nodes_total - report.mastery.tau_steel_path_done
+    )
     mastered_frames = sum(1 for o in report.owned if o.category == "Warframe" and o.mastered)
     facts = {
         "mastered_frames": mastered_frames,

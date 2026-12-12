@@ -3,6 +3,31 @@
 What changed in each release, newest first. Releases are on
 [GitHub](https://github.com/AES256Afro/OpenWarframe/releases).
 
+## Unreleased
+
+Support for Update 45: Tau (released 2026-12-09). Run **Update game data** to get the new items.
+
+- **Star chart.** The Tau nodes on Fornax and Perita get clean names, their factions (Fornax
+  Drowners, Sump Dazannah) and their mission types, including Racket, Convoy and Mayhem, which
+  warframe-public-export-plus doesn't list yet. Drops for the Tau nodes match as before.
+- **Mastery.** Each Tau node counts 1,000 mastery, plus 1,000 more on the Steel Path, instead of
+  the Origin system's ~60. The mastery plan lists the open Tau nodes with that value.
+- **Live.** Fissures on the six Fornax nodes the game data leaves out show their mission type,
+  planet and faction instead of a raw node ID, and Convoy shows as a mission type. Daily standing
+  names Fornax Alliance and Cleaving Glaive.
+- **Syndicates.** Fornax Alliance shows by name, with its rank.
+- **Weapon builds.** Sensate mods add Tau damage. With an Impact, Puncture or Slash mod Tau makes
+  Bind, Marrow or Rend; the game doesn't publish how much, so the build counts the two parts
+  added up and says so in its notes. Tau status raises the target's status chance (x2 at 10
+  stacks), and the build panel shows the stacks. New targets: Fornax Drowners and Sump Dazannah
+  with their faction modifiers; Sacrificial and Kinbound mods count against Fornax Drowners. See
+  docs/BUILDS.md, "Tau damage".
+- **Warframe builds.** Brysko and Kullervo Prime have ability data now, and so do Wisp, Gauss,
+  Gyre and Grendel Prime, which the ability data generator had skipped.
+- New Warframes, weapons and mods (Brysko, Kullervo Prime, Dabormu, Vondar, Rain & Shine,
+  Vitrica Prime, Rauta Prime, Sensate mods, the reworked Impact, Puncture and Slash mod values)
+  come in with the game data update and count toward mastery.
+
 ## 0.28.0
 
 - **Build workbench.** A new view to theorycraft a Warframe and its weapons slot by slot: any

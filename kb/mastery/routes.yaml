@@ -75,12 +75,12 @@ routes:
     too_hard: Level new frames in normal Sanctuary Onslaught. Ability kills give the frame all the affinity.
   starchart:
     title: The star chart
-    blurb: Every node gives mastery the first time you clear it, and each junction 1,000.
+    blurb: Every node gives mastery the first time you clear it, each junction 1,000 and each Tau node (Fornax, Perita) 1,000.
     tired: Replay a quick node you like; Exterminate and Capture take minutes.
     too_hard: Bring a friend or join a public squad for the node.
   steel_path:
     title: The Steel Path chart
-    blurb: Steel Path nodes award the same mastery as normal nodes again, and junctions 1,000 each.
+    blurb: Steel Path nodes award the same mastery as normal nodes again, junctions and Tau nodes 1,000 each.
     tired: Back to the credit sweep.
     too_hard: Leave it for last and buy items instead.
   extended:

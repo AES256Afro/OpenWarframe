@@ -340,6 +340,54 @@
    "page_edited": "2026-10-26"
   },
   {
+   "frame": "Brysko",
+   "ability": "Deadman's Hand",
+   "key": 1,
+   "unique_name": "/Lotus/Powersuits/Brysko/Abilities/BryskoCardsAbility",
+   "energy": 15.0,
+   "channeled": false,
+   "strength": true,
+   "duration": false,
+   "range": true,
+   "page_edited": "2026-12-12"
+  },
+  {
+   "frame": "Brysko",
+   "ability": "Takedown",
+   "key": 2,
+   "unique_name": "/Lotus/Powersuits/Brysko/Abilities/BryskoHoundAbility",
+   "energy": 25.0,
+   "channeled": false,
+   "strength": true,
+   "duration": true,
+   "range": true,
+   "page_edited": "2026-12-11"
+  },
+  {
+   "frame": "Brysko",
+   "ability": "Blood Gambit",
+   "key": 3,
+   "unique_name": "/Lotus/Powersuits/Brysko/Abilities/BryskoGritAbility",
+   "energy": 50.0,
+   "channeled": false,
+   "strength": true,
+   "duration": true,
+   "range": false,
+   "page_edited": "2026-12-12"
+  },
+  {
+   "frame": "Brysko",
+   "ability": "Corecracker",
+   "key": 4,
+   "unique_name": "/Lotus/Powersuits/Brysko/Abilities/BryskoRevolverAbility",
+   "energy": 5.0,
+   "channeled": true,
+   "strength": true,
+   "duration": false,
+   "range": true,
+   "page_edited": "2026-12-12"
+  },
+  {
    "frame": "Caliban",
    "ability": "Razor Gyre",
    "key": 1,
@@ -4248,6 +4296,20 @@
    "energy": 200.0
   },
   {
+   "frame": "Brysko",
+   "unique_name": "/Lotus/Powersuits/Brysko/Brysko",
+   "abilities": [
+    "Deadman's Hand",
+    "Takedown",
+    "Blood Gambit",
+    "Corecracker"
+   ],
+   "health": 675.0,
+   "shield": 200.0,
+   "armor": 600.0,
+   "energy": 175.0
+  },
+  {
    "frame": "Caliban",
    "unique_name": "/Lotus/Powersuits/Sentient/Sentient",
    "abilities": [
@@ -4598,6 +4660,20 @@
    "energy": 175.0
   },
   {
+   "frame": "Gauss Prime",
+   "unique_name": "/Lotus/Powersuits/Runner/GaussPrime",
+   "abilities": [
+    "Mach Rush",
+    "Kinetic Plating",
+    "Thermal Sunder",
+    "Redline"
+   ],
+   "health": 270.0,
+   "shield": 550.0,
+   "armor": 185.0,
+   "energy": 175.0
+  },
+  {
    "frame": "Grendel",
    "unique_name": "/Lotus/Powersuits/Devourer/Devourer",
    "abilities": [
@@ -4612,6 +4688,20 @@
    "energy": 175.0
   },
   {
+   "frame": "Grendel Prime",
+   "unique_name": "/Lotus/Powersuits/Devourer/GrendelPrime",
+   "abilities": [
+    "Feast",
+    "Nourish",
+    "Pulverize",
+    "Regurgitate"
+   ],
+   "health": 1095.0,
+   "shield": 95.0,
+   "armor": 400.0,
+   "energy": 200.0
+  },
+  {
    "frame": "Gyre",
    "unique_name": "/Lotus/Powersuits/Gyre/Gyre",
    "abilities": [
@@ -4622,6 +4712,20 @@
    ],
    "health": 270.0,
    "shield": 550.0,
+   "armor": 105.0,
+   "energy": 190.0
+  },
+  {
+   "frame": "Gyre Prime",
+   "unique_name": "/Lotus/Powersuits/Gyre/GyrePrime",
+   "abilities": [
+    "Arcsphere",
+    "Coil Horizon",
+    "Cathode Grace",
+    "Rotorswell"
+   ],
+   "health": 345.0,
+   "shield": 640.0,
    "armor": 105.0,
    "energy": 190.0
   },
@@ -4834,6 +4938,20 @@
    "shield": 0.0,
    "armor": 550.0,
    "energy": 175.0
+  },
+  {
+   "frame": "Kullervo Prime",
+   "unique_name": "/Lotus/Powersuits/PaxDuviricus/KullervoPrime",
+   "abilities": [
+    "Wrathful Advance",
+    "Recompense",
+    "Collective Curse",
+    "Storm of Ukko"
+   ],
+   "health": 1005.0,
+   "shield": 0.0,
+   "armor": 625.0,
+   "energy": 200.0
   },
   {
    "frame": "Lavos",
@@ -5701,6 +5819,20 @@
    "health": 270.0,
    "shield": 180.0,
    "armor": 185.0,
+   "energy": 200.0
+  },
+  {
+   "frame": "Wisp Prime",
+   "unique_name": "/Lotus/Powersuits/Wisp/WispPrime",
+   "abilities": [
+    "Reservoirs",
+    "Wil-O-Wisp",
+    "Breach Surge",
+    "Sol Gate"
+   ],
+   "health": 270.0,
+   "shield": 270.0,
+   "armor": 210.0,
    "energy": 200.0
   },
   {

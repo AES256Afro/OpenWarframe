@@ -20,7 +20,7 @@ from .arcanes import (
     load_weapon_arcanes,
     weapon_effect,
 )
-from .damage import Result, Totals, add_up, best_order
+from .damage import Result, Totals, add_up, best_order, tau_note
 from .enemy import Enemy, enemy_for
 from .mods import ELEMENTS, GunMod, ModEffect, fits, load_gun_mods, riven_mod
 from .weapons import Gun, load_gun
@@ -560,6 +560,8 @@ def suggest(
     cond = sorted({c for p in chosen for c in p.effect.conditional})
     if cond:
         notes.append("Not counted: " + "; ".join(cond[:4]) + ("…" if len(cond) > 4 else ""))
+    if tau_note(result):
+        notes.append(tau_note(result))
     return {
         "weapon": gun.name,
         "slot": gun.slot,

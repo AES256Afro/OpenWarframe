@@ -63,16 +63,17 @@ def module_abilities(lua: str) -> dict[str, dict]:
 def module_frames(lua: str) -> list[dict]:
     """Each frame's current abilities (in key order) and its internal name."""
     out = []
+    # Keys appear as Name, ["Name"] and ['Name'], with or without a space before "=".
     for m in re.finditer(
-        r"\n\t\t(?:\[\"([^\"]+)\"\]|(\w+)) = \{\n\t\t\tAbilities = \{([^}]*)\}(.*?)\n\t\t\}", lua, re.S
+        r"\n\t\t(?:\[([\"'])(.+?)\1\]|(\w+))\s*=\s*\{\n\t\t\tAbilities = \{([^}]*)\}(.*?)\n\t\t\}", lua, re.S
     ):
-        name = m.group(1) or m.group(2)
-        abilities = re.findall(r'"([^"]+)"', m.group(3))
-        internal = re.search(r'InternalName = "([^"]+)"', m.group(4))
+        name = m.group(2) or m.group(3)
+        abilities = re.findall(r'"([^"]+)"', m.group(4))
+        internal = re.search(r'InternalName = "([^"]+)"', m.group(5))
         if abilities and internal:
             stats = {}
             for k in ("Health", "Shield", "Armor", "Energy"):
-                v = re.search(rf"\n\t\t\t{k} = ([\d.]+)", m.group(4))
+                v = re.search(rf"\n\t\t\t{k} = ([\d.]+)", m.group(5))
                 if v:
                     stats[k.lower()] = float(v.group(1))
             out.append({"frame": name, "unique_name": internal.group(1), "abilities": abilities, **stats})

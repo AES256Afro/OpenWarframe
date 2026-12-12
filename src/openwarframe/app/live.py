@@ -81,6 +81,18 @@ STANDING_NAMES = {
     "Kahl": "Kahl's Garrison",
     "Cavia": "Cavia",
     "Hex": "The Hex",
+    "Taufornax": "Fornax Alliance",
+    "Glaive": "Cleaving Glaive",
+}
+# Fornax nodes the region list leaves out: each mission also runs from a second hub, under its
+# own node id, worth no mastery (wiki Fornax, 2026-12-12). The world state can still name them.
+TAU_EXTRA_NODES = {
+    "TauNode103": "Assassination",
+    "TauNode105": "Void Cascade",
+    "TauNode113": "Mayhem",
+    "TauNode121": "Racket",
+    "TauNode123": "Spy",
+    "TauNode125": "Survival",
 }
 
 
@@ -343,6 +355,9 @@ def build_live(
 
     def place(node_id: str) -> dict:
         n = nodes.get(node_id) or nodes.get(node_id.split("_")[0], {})
+        extra = TAU_EXTRA_NODES.get(node_id.split("_")[0])
+        if not n and extra:
+            n = {"name": extra, "planet": "Fornax", "faction": "Fornax Drowners", "level": "70-75"}
         if n:
             label = f"{n['name']} ({n['planet']})"
         elif node_id.startswith("CrewBattleNode"):

@@ -47,7 +47,22 @@ FACTIONS = {
     6: "Murmur",
     7: "Scaldra",
     8: "Techrot",
+    # Tau (Update 45): Perita's and Fornax's ruling factions (wiki Perita, Fornax, 2026-12-12)
+    10: "Sump Dazannah",
+    11: "Fornax Drowners",
 }
+# Mission types the community export has no entry for yet, by the export's missionIndex. Read
+# off the Tau nodes that carry them (Racket, Mayhem) and the world state (MT_CONVOY_DEFENSE on
+# Basalt, which the Update 45 notes call Convoy). Used only when the export lacks the index.
+MISSION_INDEX_FALLBACK = {47: "RACKET", 48: "CONVOY", 49: "MAYHEM"}
+
+
+def _clean_label(text: str) -> str:
+    """Region names as the game shows them: the export has some Tau ones in capitals
+    ("FORNAX", "VOID CASCADE") and with stray spaces ("Coral ")."""
+    text = text.strip()
+    return text.title() if text.isupper() else text
+
 
 # manifest -> (category label, record key)
 PE_ITEM_MANIFESTS: dict[str, list[tuple[str, str]]] = {
@@ -394,10 +409,10 @@ def load_nodes(conn: sqlite3.Connection, pe: PublicExport, plus: PlusExport) -> 
         rows.append(
             (
                 uid,
-                rec.get("name", uid),
-                rec.get("systemName", "?"),
+                _clean_label(rec.get("name") or uid),
+                _clean_label(rec.get("systemName") or "?"),
                 rec.get("systemIndex"),
-                mt[1] if mt else None,
+                mt[1] if mt else MISSION_INDEX_FALLBACK.get(rec.get("missionIndex")),
                 FACTIONS.get(rec.get("factionIndex"), f"faction_{rec.get('factionIndex')}"),
                 rec.get("minEnemyLevel"),
                 rec.get("maxEnemyLevel"),

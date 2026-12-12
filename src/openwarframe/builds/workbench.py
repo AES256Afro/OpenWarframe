@@ -39,7 +39,7 @@ from pathlib import Path
 from . import arcanes as arc
 from . import frames as fr
 from . import incarnon as inc
-from .damage import best_order, evaluate
+from .damage import best_order, evaluate, tau_note
 from .enemy import enemy_for
 from .mods import SKIP_PATHS, GunMod, fits, load_gun_mods, riven_mod
 from .search import (
@@ -1436,6 +1436,8 @@ def evaluate_weapon(
             f"Melee at a {st.gun.combo:g}x combo; damage per second uses the weapon's attack speed, real hits per "
             "second depend on the stance."
         )
+    if tau_note(placed):
+        notes.append(tau_note(placed))
     return {
         "kind": "weapon",
         "id": cat.gun.unique_name,

@@ -226,6 +226,7 @@ MISSION_TYPES = {
     "MT_ARMAGEDDON": "Void Armageddon",
     "MT_ALCHEMY": "Alchemy",
     "MT_ASCENSION": "Ascension",
+    "MT_CONVOY_DEFENSE": "Convoy",  # Perita's Basalt (Update 45 notes)
     "MT_DEFAULT": "",
 }
 

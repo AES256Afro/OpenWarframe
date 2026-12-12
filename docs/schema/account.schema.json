@@ -327,6 +327,21 @@
      "title": "Steel Path Junctions Done",
      "type": "integer"
     },
+    "tau_nodes_done": {
+     "default": 0,
+     "title": "Tau Nodes Done",
+     "type": "integer"
+    },
+    "tau_steel_path_done": {
+     "default": 0,
+     "title": "Tau Steel Path Done",
+     "type": "integer"
+    },
+    "tau_nodes_total": {
+     "default": 0,
+     "title": "Tau Nodes Total",
+     "type": "integer"
+    },
     "estimated_total": {
      "default": 0,
      "title": "Estimated Total",

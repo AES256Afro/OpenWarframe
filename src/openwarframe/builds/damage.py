@@ -10,11 +10,15 @@ Per projectile:
   elemental = base total x elemental mod %                            per mod, then combined
 Elements combine in mod order (innate elements last; an innate element moves to the slot of
 a mod with the same element); an innate combined element never combines further.
+Tau mods (Sensate, Update 45) add Tau like an element (base total x %). Tau never combines
+with elements; with an Impact, Puncture or Slash mod it makes Bind, Marrow or Rend (see
+``tau_partner``).
 Per shot = sum over types (damage x faction modifier) x multishot x (1 + CC x (CD - 1)) x bane.
 Sustained DPS = per shot x fire rate x mag / (fire rate x reload + mag).
 
 Against an enemy (see ``_against``): armor and its stripping by Corrosive and Heat, Viral,
-Cold and the damage over time of Slash, Heat, Toxin, Electricity and Gas.
+Cold, Tau's status vulnerability and the damage over time of Slash, Heat, Toxin, Electricity
+and Gas.
 Melee heavy attacks (``heavy`` in the sums) are judged one attack at a time; see ``evaluate``.
 Not modelled: weak points other than the head.
 """
@@ -22,7 +26,7 @@ Not modelled: weak points other than the head.
 from __future__ import annotations
 
 import math
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from itertools import permutations
 
 from .enemy import Enemy, armor_reduction
@@ -38,7 +42,9 @@ COMBINE = {
     frozenset(("cold", "toxin")): "viral",
     frozenset(("electricity", "toxin")): "corrosive",
 }
-# Damage/Overview_Table, as of Update 36: x1.5 vulnerable, x0.5 resistant
+# Damage/Overview_Table, as of Update 36: x1.5 vulnerable, x0.5 resistant. The Tau factions,
+# Tau and the combined Tau types from wiki Damage (overview table, read 2026-12-12): Bind,
+# Marrow and Rend have no modifier against any faction; Tau only against Sump Dazannah.
 FACTION_MODIFIERS: dict[str, dict[str, float]] = {
     "Grineer": {"impact": 1.5, "corrosive": 1.5},
     "Kuva Grineer": {"impact": 1.5, "corrosive": 1.5, "heat": 0.5},
@@ -54,7 +60,15 @@ FACTION_MODIFIERS: dict[str, dict[str, float]] = {
     "Scaldra": {"impact": 1.5, "corrosive": 1.5, "gas": 0.5},
     "Techrot": {"gas": 1.5, "magnetic": 1.5, "cold": 0.5},
     "Anarchs": {"impact": 1.5, "electricity": 1.5, "radiation": 0.5},
+    "Fornax Drowners": {"cold": 1.5, "electricity": 1.5, "toxin": 0.5},
+    "Sump Dazannah": {"impact": 1.5, "radiation": 0.5, "tau": 1.5},
 }
+# A Tau mod with an IPS mod makes a combined type (patch notes 45.0, read 2026-12-12): Tau +
+# Impact is Bind, + Puncture Marrow, + Slash Rend. It takes an IPS mod, not the weapon's own
+# IPS damage, and the weapon must have base damage of that type (wiki Damage/Rend_Damage).
+TAU_COMBINE = {"impact": "bind", "puncture": "marrow", "slash": "rend"}
+TAU_VULNERABILITY = 0.10  # status chance x(1 + 0.1 per Tau stack), wiki Damage/Tau_Damage
+TAU_STACKS, TAU_DURATION = 10, 8.0
 # bane mods that work on a target faction ("Damage to Grineer" also hits Kuva Grineer)
 BANE_FOR = {
     "Grineer": "Grineer",
@@ -65,6 +79,10 @@ BANE_FOR = {
     "Infested Deimos": "Infested",
     "Orokin": "Orokin",
     "Murmur": "Murmur",
+    # "Damage to Sentients" (Sacrificial, Kinbound); taken to work on Fornax Drowners because the
+    # 45.0.2 notes count Tau Sentients for Riven "Kill Sentients" challenges
+    "Sentient": "Sentient",
+    "Fornax Drowners": "Sentient",
 }
 NUMERIC = (
     "damage",
@@ -113,10 +131,11 @@ NUMERIC = (
 )
 DOUGHTY_CAP = 50.0  # wiki Melee_Doughty: bonus critical multiplier at most +50x
 # how long each status lasts (s), for "how many status types are on the target"
-STATUS_DURATION = {"corrosive": 8.0}
+STATUS_DURATION = {"corrosive": 8.0, "tau": TAU_DURATION}
 STATUS_TYPES = (
     "impact", "puncture", "slash", "heat", "cold", "electricity", "toxin",
     "blast", "radiation", "gas", "magnetic", "viral", "corrosive",
+    "tau", "bind", "marrow", "rend",
 )  # fmt: skip
 # damage over time per proc: share of modded base damage per tick (wiki Damage/<Type>_Damage)
 DOT = {"slash": 0.35, "heat": 0.5, "toxin": 0.5, "electricity": 0.5, "gas": 0.5}
@@ -130,6 +149,7 @@ class Totals:
     physical: dict[str, float] = field(default_factory=dict)
     bane: dict[str, float] = field(default_factory=dict)
     head: dict[str, float] = field(default_factory=dict)  # counted only when aiming at heads
+    tau: float = 0.0  # Tau damage mods (Sensate), as a share of base damage
 
 
 def add_up(effects: list[ModEffect], *, stacks: bool, fire_rate_locked: bool = False) -> Totals:
@@ -150,6 +170,8 @@ def add_up(effects: list[ModEffect], *, stacks: bool, fire_rate_locked: bool = F
                 t.elements.append((k, v))
             elif k in PHYSICAL:
                 t.physical[k] = t.physical.get(k, 0.0) + v
+            elif k == "tau":
+                t.tau += v
             elif k.startswith("bane:"):
                 f = k.split(":", 1)[1]
                 t.bane[f] = t.bane.get(f, 0.0) + v
@@ -190,6 +212,31 @@ def element_damage(gun: Gun, t: Totals, base_mult: float) -> dict[str, float]:
     return out
 
 
+def tau_partner(gun: Gun, t: Totals) -> str | None:
+    """The IPS type a Tau mod combines with, or None (Tau stays Tau).
+
+    The notes don't say which one wins when Impact, Puncture and Slash mods are all on. Like
+    elements, the first in slot order is used: ``t.physical`` keeps the order mods add types in.
+    """
+    if t.tau <= 0:
+        return None
+    for k, v in t.physical.items():
+        if v > 0 and gun.damage.get(k):
+            return k
+    return None
+
+
+def tau_note(r: Result) -> str | None:
+    """What the build says about a combined Tau type, whose damage the game doesn't publish."""
+    if not r.tau_partner:
+        return None
+    made = TAU_COMBINE[r.tau_partner].title()
+    return (
+        f"{made} = Tau + {r.tau_partner.title()}: the Tau mod combines with the {r.tau_partner.title()} mod. "
+        f"The update notes give no formula for {made} damage; it counts here as the two parts added up."
+    )
+
+
 def _stack_multiplier(n: float, first: float, per: float) -> float:
     """Bonus at n stacks: ``first`` at the first stack, ``per`` for each further one; linear below 1."""
     if n <= 0:
@@ -222,6 +269,8 @@ class Result:
     heat_uptime: float = 0.0
     cold_stacks: float = 0.0
     magnetic_stacks: float = 0.0
+    tau_stacks: float = 0.0  # Tau status vulnerability stacks on the target
+    tau_partner: str | None = None  # the IPS type Tau combined with (Bind, Marrow, Rend)
     shield_dps: float = 0.0  # damage per second to shields while they are up
     time_to_kill: float = 0.0  # seconds for one reference enemy (0: not judged on one)
     effective_dps: float = 0.0  # (shields + health) / time to kill; the score
@@ -247,18 +296,30 @@ def evaluate(
     enemy: Enemy | None = None,
 ) -> Result:
     if element_order is not None:
-        t = Totals(t.sums, [t.elements[i] for i in element_order], t.physical, t.bane, t.head)
+        t = replace(t, elements=[t.elements[i] for i in element_order])
     s = t.sums
     base_mult = 1 + s.get("damage", 0.0)
     by_type: dict[str, float] = {}
+    partner = tau_partner(gun, t)
     for k in PHYSICAL:
         if gun.damage.get(k):
-            by_type[k] = gun.damage[k] * base_mult * (1 + t.physical.get(k, 0.0))
+            # the IPS mod's bonus for the partner type goes into the combined type below
+            bonus = 0.0 if k == partner else t.physical.get(k, 0.0)
+            by_type[k] = gun.damage[k] * base_mult * (1 + bonus)
     for k, v in element_damage(gun, t, base_mult).items():
         by_type[k] = by_type.get(k, 0.0) + v
     for k in ("void", "tau"):
         if gun.damage.get(k):
             by_type[k] = by_type.get(k, 0.0) + gun.damage[k] * base_mult
+    if t.tau > 0:
+        tau = gun.total * base_mult * t.tau
+        if partner:
+            # The notes give no amount for the combined type. Assumed like elements: the two
+            # parts add up (Tau from the mod + the IPS mod's bonus), so the total is unchanged.
+            k = TAU_COMBINE[partner]
+            by_type[k] = by_type.get(k, 0.0) + tau + gun.damage[partner] * base_mult * t.physical[partner]
+        else:
+            by_type["tau"] = by_type.get("tau", 0.0) + tau
     mods = FACTION_MODIFIERS.get(target or "", {})
     per_projectile = sum(v * mods.get(k, 1.0) for k, v in by_type.items())
     bane = 1 + t.bane.get(BANE_FOR.get(target or "", ""), 0.0)
@@ -371,6 +432,7 @@ def evaluate(
         windup=windup,
         headshot=head,
         location_mult=loc,
+        tau_partner=partner,
         **extra,
     )
 
@@ -394,7 +456,8 @@ def _against(
     headcrit=False,
 ) -> dict:
     """Damage to one enemy while firing steadily: armor and its stripping, shields, Viral,
-    Magnetic, Cold, and the damage over time of Slash, Heat, Toxin, Electricity and Gas.
+    Magnetic, Cold, Tau's status vulnerability, and the damage over time of Slash, Heat,
+    Toxin, Electricity and Gas.
 
     Proc type follows each type's share of the weapon's damage (before faction modifiers);
     stacks are proc rate x duration, capped (Corrosive 10 for 8 s; Viral, Magnetic 10 and
@@ -414,9 +477,18 @@ def _against(
     """
     total = sum(by_type.values()) or 1.0
     procs = ms * sc * fr * uptime
-    rate = {k: procs * v / total for k, v in by_type.items()}
     # stacks = proc rate x duration; one heavy attack leaves its procs once
     dur = (lambda d: 1.0) if heavy else (lambda d: d)
+    # Tau status: each stack raises status chance by 10% of itself, so Tau procs feed
+    # themselves: n = a (1 + 0.1 n) with a = Tau procs x 8 s, i.e. n = a / (1 - 0.1 a), at most
+    # 10. One heavy attack's procs land after its hit, so they don't raise its own chance.
+    n_tau = 0.0
+    if not heavy and by_type.get("tau"):
+        a = procs * by_type["tau"] / total * TAU_DURATION
+        k = TAU_VULNERABILITY * a
+        n_tau = float(TAU_STACKS) if k >= 1 else min(float(TAU_STACKS), a / (1 - k))
+        procs *= 1 + TAU_VULNERABILITY * n_tau
+    rate = {k: procs * v / total for k, v in by_type.items()}
     n_corr = min(10.0, rate.get("corrosive", 0.0) * dur(8))
     n_viral = min(10.0, rate.get("viral", 0.0) * dur(6))
     n_mag = min(10.0, rate.get("magnetic", 0.0) * dur(6))
@@ -477,6 +549,7 @@ def _against(
         "heat_uptime": heat_up,
         "cold_stacks": n_cold,
         "magnetic_stacks": n_mag,
+        "tau_stacks": n_tau,
         "shield_dps": shield_dps if enemy.shields else 0.0,
         "time_to_kill": ttk,
         "effective_dps": effective,

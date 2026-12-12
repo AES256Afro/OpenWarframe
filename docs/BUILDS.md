@@ -121,6 +121,42 @@ Fire rate mods marked "(x2 for Bows)" (Speed Trigger, Vile Acceleration, Critica
 others) give bows twice their bonus or penalty (wiki Speed_Trigger). Bows are the weapons the game
 data puts in the bow class.
 
+## Tau damage (Update 45)
+
+Sensate mods (Sensate Rounds, Shell, Shot, Strike and Claws: +90% Tau; Sensate Barrel and Edge
+on archguns and archmelee: +120%) add Tau the way an elemental mod adds its element: a share of
+the weapon's base damage, after base damage mods. Sources: Update 45.0 notes and the wiki's
+Damage overview table and Tau_Damage, Rend_Damage pages, read 2026-12-12.
+
+| Rule | Source |
+| --- | --- |
+| Tau never combines with elements | Update 45.0 notes |
+| A Tau mod plus an Impact, Puncture or Slash mod makes Bind, Marrow or Rend. It takes the IPS mod, not the weapon's own IPS damage, and the weapon must have base damage of that type | Update 45.0 notes, Damage/Rend_Damage |
+| Bind, Marrow and Rend have no faction modifier; Tau is x1.5 against Sump Dazannah | Damage (overview table) |
+| Fornax Drowners: Cold and Electricity x1.5, Toxin x0.5. Sump Dazannah: Impact x1.5, Radiation x0.5 | Damage (overview table) |
+| Tau status: each stack raises the target's status chance by 10% of itself (x1.1 at 1 stack, x2 at 10); 10 stacks, 8 s each | Damage/Tau_Damage |
+
+Assumptions, because nothing published says otherwise:
+
+- **Combined damage.** No formula is given for how much Bind, Marrow or Rend a build deals. The
+  app adds the two parts: the Tau from the mod plus the IPS mod's bonus for that type, so the
+  total stays what Tau and the IPS bonus would be on their own. The build notes say so when a
+  combined type is made.
+- **Which IPS type.** With Impact, Puncture and Slash mods all on, the first in slot order makes
+  the combined type, as with elements.
+- **Tau stacks.** Tau procs raise the chance of further procs, so the steady state is
+  n = a / (1 - 0.1 a), where a = Tau procs per second x 8 s, at most 10. The build panel shows
+  the stacks and the status chance multiplier.
+- **Targets.** Fornax Drowners and Sump Dazannah are new targets. Their armor and health aren't
+  published yet, so they use the unarmored reference unit. "Damage to Sentients" (Sacrificial and
+  Kinbound mods) is taken to work on Fornax Drowners, because the 45.0.2 notes count Tau
+  Sentients as Sentients for Riven challenges.
+
+Not counted: Bind's pull, Marrow's damage redirection, Rend's orbs, and any Tau stacks from a
+combined type. Combined-type procs count as status types for Galvanized mods, lasting 6 s.
+Public Export now lists 23 damage types per attack (20 before); no weapon uses the three new
+ones yet, so they aren't read.
+
 ## Rivens
 
 A Riven's stats are random, so the build can't choose one for you. Type your Riven's stats
@@ -261,7 +297,8 @@ this doesn't calculate kills. It balances the stats the abilities you use scale 
 - **Which stats an ability uses** comes from `kb/builds/abilities.json`: for each ability, whether
   it has Strength, Duration and Range values, its energy cost and whether it's channeled, taken
   from the Warframe Wiki's ability pages and `Module:Ability/data` (checked 2026-11-27; 127
-  frames, 336 abilities). Frame health, shields, armor and energy at rank 30 come from
+  frames, 336 abilities; Brysko, Kullervo Prime, and Wisp, Gauss, Gyre and Grendel Prime added
+  2026-12-12, for 133 frames and 340 abilities). Frame health, shields, armor and energy at rank 30 come from
   `Module:Warframes/data`. The wiki is CC BY-NC-SA 3.0 and isn't contacted by the app; see
   docs/LEGAL.md.
 - **Weights:** a stat counts once for each of your chosen abilities that uses it. Efficiency

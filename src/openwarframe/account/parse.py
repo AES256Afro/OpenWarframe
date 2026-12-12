@@ -101,12 +101,16 @@ def _mongo_date(v) -> datetime | None:
         return None
 
 
+# syndicates newer than the community export's list (Update 45 notes name them)
+SYNDICATE_FALLBACK = {"TauFornaxSyndicate": "Fornax Alliance"}
+
+
 def _syndicate_name(codex: Codex | None, tag: str) -> str:
     if codex:
         row = codex.conn.execute("SELECT name FROM syndicate WHERE tag = ?", (tag,)).fetchone()
         if row:
             return row[0]
-    return tag.removesuffix("Syndicate")
+    return SYNDICATE_FALLBACK.get(tag) or tag.removesuffix("Syndicate")
 
 
 def _dict(v) -> dict:

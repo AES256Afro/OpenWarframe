@@ -31,6 +31,7 @@ DAMAGE_TAGS = {
     "MAGNETIC": "magnetic",
     "VIRAL": "viral",
     "CORROSIVE": "corrosive",
+    "SENTIENT": "tau",  # Sensate mods (Update 45): "<DT_SENTIENT_COLOR>Tau Damage"
 }
 PHYSICAL = ("impact", "puncture", "slash")
 ELEMENTS = (
@@ -84,7 +85,7 @@ _ONLY_X = re.compile(r"\(x(?P<n>\d+(?:\.\d+)?) for (?P<what>Heavy Attacks|Bows)\
 _PCT = re.compile(
     r"^(?P<v>[+-]?\d+(?:\.\d+)?)% (?P<what>.+?)(?: \(x(?P<bow>\d+(?:\.\d+)?) for (?:Bows|Heavy Attacks)\))?$"
 )
-_TAG = re.compile(r"^<DT_(?P<tag>[A-Z]+)_COLOR>(?P<name>\w+)$")
+_TAG = re.compile(r"^<DT_(?P<tag>[A-Z]+)_COLOR>(?P<name>\w+)(?: Damage)?$")
 _BANE = re.compile(r"^x(?P<v>\d+(?:\.\d+)?) Damage to (?P<faction>[\w ]+)$")
 _STACKS = re.compile(r"^(?P<line>.+?) for \d+(?:\.\d+)?s\. Stacks up to (?P<n>\d+)x\.$")
 _CONDITION = re.compile(r"^(On [^:]+|During [^:]+|While [^:]+):$|when Aiming|while ", re.IGNORECASE)

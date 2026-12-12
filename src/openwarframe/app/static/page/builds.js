@@ -12,7 +12,7 @@ function incOf(id){ return BUILD_INC[id]||{mode:"",perks:{}}; }
 function incPerks(id){ var p=incOf(id).perks, out=[]; Object.keys(p).sort().forEach(function(t){ if(p[t]) out.push(t+":"+p[t]); }); return out.join("|"); }
 function saveRivens(){ try{ localStorage.setItem("owf-rivens",JSON.stringify(BUILD_RIVEN)); }catch(e){} }
 var BUILD_LEVELS=[["none","No armor (damage test)"],["normal","Normal missions"],["sp","Steel Path"]];
-var BUILD_TARGETS=[["none","Any enemy"],["Grineer","Grineer"],["Corpus","Corpus"],["Infested","Infested"],["Orokin","Corrupted (Orokin)"],["Murmur","The Murmur"],["Sentient","Sentient"],["Scaldra","Scaldra"],["Techrot","Techrot"]];
+var BUILD_TARGETS=[["none","Any enemy"],["Grineer","Grineer"],["Corpus","Corpus"],["Infested","Infested"],["Orokin","Corrupted (Orokin)"],["Murmur","The Murmur"],["Sentient","Sentient"],["Scaldra","Scaldra"],["Techrot","Techrot"],["Fornax Drowners","Fornax Drowners (Tau)"],["Sump Dazannah","Sump Dazannah (Tau)"]];
 function isGun(r){ return r.category==="Primary"||r.category==="Secondary"||r.category==="Melee"; }
 function buildKey(id){ return [id,BUILD_OPTS.target,BUILD_OPTS.owned&&DATA.meta.inventory?1:0,BUILD_OPTS.stacks?1:0,BUILD_OPTS.level,BUILD_OPTS.stripped?1:0,BUILD_OPTS.combo,BUILD_OPTS.xstatus,BUILD_OPTS.attack,BUILD_OPTS.aim,BUILD_ARC[id]||"",rivenOf(id).text,rivenOf(id).drain,incOf(id).mode,incPerks(id)].join("|"); }
 // arcane choices come with a build; keep the last list per weapon so the select stays up
@@ -86,6 +86,7 @@ function buildHtml(b){
   if(s.viral_stacks>=0.5) fx.push(num(s.viral_stacks)+' Viral stacks');
   if(s.magnetic_stacks>=0.5) fx.push(num(s.magnetic_stacks)+' Magnetic stacks');
   if(s.cold_stacks>=0.5) fx.push(num(s.cold_stacks)+' Cold stacks');
+  if(s.tau_stacks>=0.5) fx.push(num(s.tau_stacks)+' Tau stacks (status chance x'+num(1+0.1*s.tau_stacks)+')');
   if(s.headshot) fx.unshift('headshots x'+num(s.location_mult));
   else if(s.location_mult<1) fx.unshift('body shots x'+num(s.location_mult));
   if(fx.length) h+='<p class="muted">On the enemy: '+esc(fx.join(' · '))+'</p>';

@@ -3,7 +3,7 @@
 What changed in each release, newest first. Releases are on
 [GitHub](https://github.com/AES256Afro/OpenWarframe/releases).
 
-## Unreleased
+## 0.29.0
 
 Support for Update 45: Tau (released 2026-12-09). Run **Update game data** to get the new items.
 

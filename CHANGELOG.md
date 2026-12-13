@@ -3,6 +3,15 @@
 What changed in each release, newest first. Releases are on
 [GitHub](https://github.com/AES256Afro/OpenWarframe/releases).
 
+## Unreleased
+
+- **Later rank-ups still need.** The Tau planner now works out what the rank-ups after the next
+  one ask for and you don't hold. What you hold goes to the next rank-up first. Each syndicate
+  box lists these with where to get them, and so does each syndicate goal in Tonight on Tau.
+  Best mix gets a "Keep the ... items later rank-ups need" reminder for cards and specimens, which are
+  easy to hand in by mistake. Turn-in lists (the goal guide and the Easy wins card) end with
+  what to keep.
+
 ## 0.31.0
 
 - **Tonight on Tau: a goal guide at the top of the Tau page.** Pick a goal (Best mix, Max

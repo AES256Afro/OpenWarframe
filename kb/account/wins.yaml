@@ -1,0 +1,95 @@
+# Tips for the Easy wins check that the game data cannot give: where a stockpiled currency
+# is spent, and the weekly rewards a returning player is most likely to have missed.
+# Short paraphrases of the Warframe Wiki (CC BY-NC-SA 3.0) and DE's patch notes; vendor
+# stock rotates, so check the vendor before spending.
+last_verified: 2026-12-12
+sources:
+  - title: The Steel Path - WARFRAME Wiki
+    url: https://wiki.warframe.com/w/The_Steel_Path
+    license: CC BY-NC-SA 3.0
+  - title: Arbitrations - WARFRAME Wiki
+    url: https://wiki.warframe.com/w/Arbitrations
+    license: CC BY-NC-SA 3.0
+  - title: Prime Resurgence - WARFRAME Wiki
+    url: https://wiki.warframe.com/w/Prime_Resurgence
+    license: CC BY-NC-SA 3.0
+  - title: Weekly Reset - WARFRAME Wiki
+    url: https://wiki.warframe.com/w/Weekly_Reset
+    license: CC BY-NC-SA 3.0
+  - title: Archon Shard - WARFRAME Wiki
+    url: https://wiki.warframe.com/w/Archon_Shard
+    license: CC BY-NC-SA 3.0
+  - title: Focus - WARFRAME Wiki
+    url: https://wiki.warframe.com/w/Focus
+    license: CC BY-NC-SA 3.0
+  - title: Helminth - WARFRAME Wiki
+    url: https://wiki.warframe.com/w/Helminth
+    license: CC BY-NC-SA 3.0
+  - title: Update 45 patch notes (DE)
+    url: https://www.warframe.com/patch-notes/pc/45-0-0
+
+# `item` is a MiscItems uniqueName, or RegalAya for the Regal Aya wallet. The card shows
+# when you hold at least `min`.
+currencies:
+  - item: /Lotus/Types/Items/MiscItems/SteelEssence
+    min: 10
+    text: >-
+      Teshin's Steel Path Honors (any Relay) always stock the Primary and Secondary Arcane
+      Adapters (15 each), 10,000 Kuva for 15 (25 times a week), a Veiled Riven Cipher for 20
+      (once a week) and relic packs for 10. A weekly slot rotates bigger items such as the
+      Umbra Forma blueprint (150).
+  - item: /Lotus/Types/Items/MiscItems/Elitium
+    min: 10
+    text: >-
+      Arbiters of Hexis Honors (any Relay) sell Arcane Pistoleer, Tanker, Bodyguard, Blade
+      Charger and Primary Charger for 10 each, Galvanized mods for 20, 10,000 Kuva for 25 and
+      an Archgun Riven for 35.
+  - item: /Lotus/Types/Items/MiscItems/SchismKey
+    min: 1
+    text: >-
+      Varzia in Maroo's Bazaar (Mars) trades Aya for Prime Resurgence relics, which hold
+      vaulted Primes. Her stock changes every 28 days.
+  - item: RegalAya
+    name: Regal Aya
+    min: 1
+    text: >-
+      Regal Aya buys vaulted Prime items straight from Varzia, and since Update 45 the Prime
+      Legends packs (Ash, Ember, Frost, Loki, Mag, Mesa, Nova, Nyx, Rhino and Volt Prime),
+      priced down for the parts you already own.
+  - item: /Lotus/Types/Items/MiscItems/PrimeBucks
+    min: 100
+    text: >-
+      Baro Ki'Teer comes to a Relay every 14 days for up to 48 hours with Primed mods and
+      exclusives for Ducats, and a Void Surplus for 50,000 credits once per visit.
+
+# Weekly rewards that reset on Monday 00:00 UTC. `needs` is a quest name (the card says
+# when it is not done); `helminth: true` needs the Helminth.
+weekly:
+  - name: Archon Hunt
+    needs: Veilbreaker
+    text: A guaranteed Archon Shard every week (one in five is Tauforged).
+  - name: Netracells and Elite Deep Archimedea
+    needs: Whispers in the Walls
+    text: >-
+      Five Search Pulses a week, shared between them; both roll Archon Shards and Tauforged
+      shards. Deep Archimedea also needs Cavia rank 5.
+  - name: The Descendia
+    needs: The Old Peace
+    text: >-
+      A 21-floor tower each week. The Steel Path run gives Steel Essence and rolls for
+      Catalyst, Reactor and Omni Forma blueprints and Archon Shards.
+  - name: The Circuit
+    needs: The Duviri Paradox
+    text: >-
+      Pick a Warframe each week on normal, and two Incarnon Genesis adapters on the Steel Path.
+  - name: 1999 Calendar
+    needs: The Hex
+    text: >-
+      Six tasks a season, with prizes such as Archon Shards, Omni Forma and Catalyst or Reactor
+      blueprints. Tasks not done by the end of the season are lost.
+  - name: Catulast Aya
+    needs: Tau
+    text: 30 Aya a week for 450 Distilled Lashali from Catulast on Perita.
+  - name: Helminth Invigorations
+    helminth: true
+    text: A choice of permanent buffs for your Warframes each week, plus Helminth XP.

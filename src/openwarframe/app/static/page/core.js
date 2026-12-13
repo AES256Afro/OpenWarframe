@@ -110,7 +110,9 @@ if(window.MutationObserver) new MutationObserver(paintBusy).observe(document.bod
 var VIEWS=[
   {id:"focus", label:"Focus", ab:"Focus"},
   {id:"overview", label:"Overview", ab:"Home"},
+  {id:"wins", label:"Easy wins", ab:"Wins"},
   {id:"farm", label:"What to farm", ab:"Farm"},
+  {id:"tau", label:"Tau", ab:"Tau"},
   {id:"live", label:"Live", ab:"Live"},
   {id:"rewards", label:"Reward helper", ab:"Pick"},
   {id:"Warframes", label:"Warframes", group:"Warframes", ab:"Frame"},

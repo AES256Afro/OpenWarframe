@@ -1,0 +1,180 @@
+# What each quest gives and opens up, for the Easy wins check. Keyed by the quest's name in
+# the game data (its quest key item). `reward` and `unlocks` are short paraphrases of the
+# Warframe Wiki quest pages (CC BY-NC-SA 3.0); `starts` is how to begin it.
+last_verified: 2026-12-12
+sources:
+  - title: Quests - WARFRAME Wiki
+    url: https://wiki.warframe.com/w/Quests
+    license: CC BY-NC-SA 3.0
+# Keys in the quest category that are not quests.
+not_quests: [AWAKENING, Clan Key, Mutalist Alad V Assassinate]
+quests:
+  A Man of Few Words:
+    reward: Exilus Warframe Adapter, Clem Clone blueprint
+    unlocks: the weekly Help Clem mission
+    starts: talk to Darvo in a Relay
+  Angels of the Zariman:
+    reward: Zariman gear in the Inbox
+    unlocks: Zariman bounties and three mission types
+    starts: after The New War
+  Apostasy Prologue:
+    unlocks: The Sacrifice
+    starts: after Chains of Harrow; touch the Lua orb in Personal Quarters
+  Call of the Tempestarii:
+    reward: Sevagoth blueprint, Tempestarii Railjack skin
+    unlocks: Sisters of Parvos
+    starts: after The Deadlock Protocol; needs your Railjack (MR 4)
+  Chains of Harrow:
+    reward: Harrow blueprint
+    unlocks: Iron Wake (Palladino) and Apostasy Prologue
+    starts: after The War Within; Mote Amp from Onkko in Cetus
+  Chimera Prologue:
+    reward: Paracesis blueprint
+    unlocks: Erra and the Ropalolyst (Wisp parts)
+    starts: after The Sacrifice
+  Eris Mortem:
+    reward: Praghasa Awakened Captura scene
+    unlocks: Tau
+    starts: after Vessel
+  Erra:
+    reward: Shedu blueprint
+    unlocks: The Maker
+    starts: after Chimera Prologue
+  Heart of Deimos:
+    unlocks: the Cambion Drift, Entrati and Necraloid
+    starts: Earth to Mars Junction
+  Hidden Messages:
+    reward: Mirage Neuroptics, Chassis and Systems blueprints
+    starts: Eris to Sedna Junction
+  Howl of the Kubrow:
+    unlocks: Kubrow incubation
+  Jade Shadows:
+    reward: Jade blueprint
+    unlocks: Ascension missions
+    starts: after The New War
+  'Jade Shadows: Constellations':
+    reward: Sirius & Orion blueprint, Kinbound Gunslinger and Kinbound Hornet Strike
+    unlocks: Empyrean missions on Uranus Proxima and Hunhow's shop
+    starts: after Jade Shadows
+  Lua:
+    unlocks: Vessel
+    starts: after The Hex and The Old Peace (Loid's Inbox message)
+  Mask of the Revenant:
+    reward: Revenant blueprint
+    starts: The Quills at Observer; buy the Mask of the Lost One from Nakak
+  Natah:
+    reward: Exilus Warframe Adapter
+    unlocks: The Second Dream
+    starts: after The Archwing
+  Octavia's Anthem:
+    reward: Mandachord blueprint
+    starts: after The Second Dream
+  Once Awake:
+    reward: Heat Sword blueprint, Molten Impact
+    unlocks: Heart of Deimos
+    starts: Mercury Junction
+  Patient Zero:
+    reward: Mutalist Alad V Assassinate key blueprint
+    unlocks: Eris and the Mesa parts hunt
+    starts: Pluto to Eris Junction
+  Rising Tide:
+    reward: Railjack Cephalon blueprint
+    unlocks: your Railjack
+    starts: after The War Within
+  Sands of Inaros:
+    reward: Inaros Systems blueprint
+    unlocks: the Inaros Warframe
+    starts: quest key from Baro Ki'Teer (100 Ducats + 25,000 credits) or the Market; MR 5
+  Saya's Vigil:
+    reward: Gara blueprint
+    unlocks: Plains of Eidolon and the Ostron vendors
+    starts: after Vor's Prize
+  Stolen Dreams:
+    unlocks: The New Strange
+    starts: after The Archwing
+  Tau:
+    reward: Brysko blueprint
+    unlocks: Fornax, Perita, the Fornax Alliance and the Cleaving Glaive
+    starts: after Eris Mortem and Rising Tide, with the Reliquary Drive installed
+  The Archwing:
+    reward: Archwing Launcher
+    unlocks: Natah and Stolen Dreams
+    starts: Saturn Junction
+  The Deadlock Protocol:
+    unlocks: Call of the Tempestarii
+    starts: after Vox Solaris; MR 4
+  The Duviri Paradox:
+    reward: Sun & Moon blueprint, Mountain's Edge
+    unlocks: The Duviri Experience, Lone Story and the Circuit
+    starts: Saturn to Uranus Junction
+  The Glast Gambit:
+    reward: Nidus blueprint
+    starts: after The War Within; talk to Ergo Glast in a Relay
+  The Hex:
+    reward: Cyte-09 blueprint, Atomicycle, Forma
+    unlocks: Höllvania and The Hex syndicate
+    starts: after The Lotus Eaters and The Duviri Paradox
+  The Hex Finale:
+    reward: The Hex Noggle collection
+    unlocks: The Hex rank 4
+    starts: The Hex rank 3 and Liked by all six
+  The Jordas Precept:
+    reward: Atlas blueprint
+    unlocks: the Jordas Golem Assassination
+    starts: Pluto to Eris Junction
+  The Limbo Theorem:
+    reward: Limbo Neuroptics, Chassis and Systems blueprints
+    starts: Jupiter to Europa Junction
+  The Lotus Eaters:
+    unlocks: The Hex and The Old Peace
+    starts: after Whispers in the Walls
+  The New Strange:
+    reward: Scorched Beacon, Chroma Signal and Chroma Mark blueprints
+    starts: after Stolen Dreams
+  The New War:
+    unlocks: Angels of the Zariman, Veilbreaker and Jade Shadows
+    starts: after Prelude to War; needs your Railjack
+  The Old Peace:
+    reward: Uriel blueprint
+    unlocks: the Dark Refractory and, with The Hex, the road to Tau
+    starts: after The Lotus Eaters
+  The Sacrifice:
+    unlocks: Chimera Prologue
+    starts: after Apostasy Prologue
+  The Second Dream:
+    reward: your Operator and Focus
+    unlocks: Lua, The War Within, Octavia's Anthem and The Silver Grove
+    starts: after Natah, Neptune Junction
+  The Silver Grove:
+    reward: Nightfall, Twilight and Sunrise Apothic blueprints
+    starts: after The Second Dream
+  The Teacher:
+    reward: Thornbak
+    unlocks: Vox Solaris
+    starts: after Vor's Prize
+  The War Within:
+    reward: Orvius blueprint, a Riven Mod
+    unlocks: the Kuva Fortress, Sorties, Kuva Liches, Rising Tide and The Glast Gambit
+    starts: after The Second Dream, Pluto Junction
+  The Waverider:
+    reward: Yareli blueprint
+    unlocks: Yareli
+    starts: after Vox Solaris (Roky's Inbox message)
+  Veilbreaker:
+    reward: Archon Shard Helminth segment blueprint
+    unlocks: Kahl's Garrison
+    starts: after The New War
+  Vessel:
+    unlocks: Eris Mortem
+    starts: after Lua
+  Vor's Prize:
+    reward: Ascaris Negator blueprint
+    unlocks: The Teacher
+  Vox Solaris:
+    reward: Garuda blueprint, K-Drive Launcher
+    unlocks: Orb Vallis and Solaris United
+    starts: talk to Eudico in Fortuna
+  Whispers in the Walls:
+    reward: Qorvex blueprint, Grimoire
+    unlocks: the Cavia syndicate and The Lotus Eaters
+    starts: after Heart of Deimos and The New War

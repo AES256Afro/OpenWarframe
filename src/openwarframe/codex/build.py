@@ -18,6 +18,7 @@ from pathlib import Path
 from ..config import Settings
 from ..fsutil import replace
 from ..http import CachedClient
+from ..sources.static.de_droptables import supplement as supplement_drops
 from ..sources.static.market import MarketItem, fetch_market_items
 from ..sources.static.pe_plus import PlusExport, fetch_plus
 from ..sources.static.public_export import IMAGE_BASE, PublicExport, fetch_public_export
@@ -545,6 +546,7 @@ def load_drops(conn: sqlite3.Connection, drops: DropData, resolver: NameResolver
         ("zarimanRewards", "Zariman"),
         ("entratiLabRewards", "Entrati Lab"),
         ("hexRewards", "Hollvania"),
+        ("tauRewards", "Fornax"),  # from DE's page until WFCD parses it (sources/static/de_droptables.py)
     ):
         for b in d.get(key, []):
             for rotation, entries in b.get("rewards", {}).items():
@@ -774,7 +776,12 @@ def build_codex(conn: sqlite3.Connection, payloads: CodexPayloads) -> BuildRepor
                 ("schema", str(SCHEMA_VERSION), now, None),
                 ("public_export", pe.version, now, json.dumps({"manifests": sorted(pe.manifests)})),
                 ("public_export_plus", plus.version, now, json.dumps({"files": sorted(plus.files)})),
-                ("wfcd_drops", drops.version, now, json.dumps({"modified_ms": drops.modified})),
+                (
+                    "wfcd_drops",
+                    drops.version,
+                    now,
+                    json.dumps({"modified_ms": drops.modified, "de_supplement": drops.de_supplement}),
+                ),
                 # an empty item list means the fetch failed: say so instead of looking fresh
                 (
                     "warframe_market",
@@ -796,6 +803,7 @@ def fetch_payloads(client: CachedClient, *, force: bool = False) -> CodexPayload
     plus = fetch_plus(client, force=force)
     log.info("fetching drop data")
     drops = fetch_drops(client, force=force)
+    drops.de_supplement = supplement_drops(client, drops.data, force=force)
     log.info("fetching market items")
     try:
         market = fetch_market_items(client, force=force)

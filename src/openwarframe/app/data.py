@@ -6,6 +6,7 @@ where it drops) and, when present, an inventory file (what you own right now).
 
 from __future__ import annotations
 
+import logging
 import re
 from collections import defaultdict
 
@@ -14,6 +15,8 @@ from ..codex.howto import special_label
 from ..codex.queries import farmable_relics
 from ..inventory import Inventory
 from ..report.model import Report
+
+log = logging.getLogger(__name__)
 
 GROUPS = {
     "Warframe": "Warframes",
@@ -103,7 +106,13 @@ def build_helminth(items: list[dict], inventory: Inventory | None) -> dict | Non
     return {"fed": len(fed), "candidates": sorted(candidates.values())}
 
 
-def build_app_data(report: Report, codex: Codex, inventory: Inventory | None = None) -> dict:
+def build_app_data(
+    report: Report,
+    codex: Codex,
+    inventory: Inventory | None = None,
+    daily_left: dict[str, int] | None = None,
+) -> dict:
+    """``daily_left`` is the profile's standing still to earn today per syndicate key."""
     conn = codex.conn
     graph = codex.graph
     have_inv = inventory is not None
@@ -330,6 +339,15 @@ def build_app_data(report: Report, codex: Codex, inventory: Inventory | None = N
 
     farm = build_farm(report, codex, inventory, relics)
     helminth = build_helminth(items, inventory)
+    # Steel Path opens once the whole star chart is done; until then, don't suggest it
+    steel_path_unlocked = bool(
+        report.headline.steel_path_done
+        or (
+            report.headline.starchart_total
+            and report.headline.starchart_done >= report.headline.starchart_total
+        )
+    )
+    tau, wins = build_guides(report, codex, inventory, daily_left, blueprints, steel_path_unlocked)
 
     m = report.mastery
     return {
@@ -342,14 +360,7 @@ def build_app_data(report: Report, codex: Codex, inventory: Inventory | None = N
             "snapshot": report.snapshot_taken_at.isoformat(),
             "game_data": _game_data_date(conn),
             "unknown_blueprints": unknown_blueprints,
-            # Steel Path opens once the whole star chart is done; until then, don't suggest it
-            "steel_path_unlocked": bool(
-                report.headline.steel_path_done
-                or (
-                    report.headline.starchart_total
-                    and report.headline.starchart_done >= report.headline.starchart_total
-                )
-            ),
+            "steel_path_unlocked": steel_path_unlocked,
             "inventory": None
             if not have_inv
             else {
@@ -367,8 +378,50 @@ def build_app_data(report: Report, codex: Codex, inventory: Inventory | None = N
         "relics": relics,
         "blueprints": blueprints,
         "farm": farm,
+        "tau": tau,
+        "wins": wins,
         **extra,
     }
+
+
+def build_guides(
+    report: Report,
+    codex: Codex,
+    inventory: Inventory | None,
+    daily_left: dict[str, int] | None,
+    blueprints: list[dict],
+    steel_path_unlocked: bool,
+) -> tuple[dict, dict]:
+    """The Tau planner and the Easy wins check. Both lean on hand-kept knowledge files; a
+    fault in either leaves its page saying so instead of taking the whole app down."""
+    from ..guide.easy_wins import build_wins
+    from ..guide.tau import build_tau
+
+    try:
+        from ..guide.kb import kb_dir
+
+        kb_root = kb_dir()
+    except FileNotFoundError:
+        kb_root = None
+    try:
+        tau = build_tau(report, codex, inventory, kb_root, daily_left)
+    except Exception as exc:  # noqa: BLE001 - shown on the page
+        log.exception("Tau planner failed")
+        tau = {"available": False, "error": f"The Tau planner failed: {exc}"}
+    try:
+        wins = build_wins(
+            report,
+            codex,
+            inventory,
+            kb_root,
+            tau=tau,
+            blueprints=blueprints,
+            steel_path_open=steel_path_unlocked,
+        )
+    except Exception as exc:  # noqa: BLE001 - shown on the page
+        log.exception("Easy wins check failed")
+        wins = {"available": False, "error": f"The Easy wins check failed: {exc}"}
+    return tau, wins
 
 
 def _game_data_date(conn) -> str | None:

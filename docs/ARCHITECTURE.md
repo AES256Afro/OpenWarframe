@@ -52,7 +52,7 @@ Principles the code keeps to:
 | `inventory/` | `parse.py`: the game's inventory JSON (wallet values must be numbers), `unwrap` for tool wrappers. |
 | `report/` | `build.py` turns a snapshot (+ inventory) into a `Report`; `model.py` is its pydantic schema, published as `docs/schema/account.schema.json`. |
 | `exports/` | One module per format, all rendering the same `Report`; `run.py` runs them and reports per-format failures. |
-| `guide/` | The mastery planner (`mastery.py`) over the curated knowledge base in `kb/` (`kb.py`, with staleness checks), and its HTML/PDF/Word output. |
+| `guide/` | The mastery planner (`mastery.py`) over the curated knowledge base in `kb/` (`kb.py`, with staleness checks), and its HTML/PDF/Word output. The Tau planner (`tau.py`, `kb/tau/`) and the Easy wins account check (`easy_wins.py`, `kb/account/`) feed the app's Tau and Easy wins views. |
 | `app/` | `server.py` (local HTTP server, 127.0.0.1 only, Host/Origin checks, launch token on changes, CSP with a script nonce), `data.py` (everything the page shows), `farm.py`, `extras.py`, `live.py`, `rewards.py` (reward watcher thread), `hotkey.py` (Windows system-wide key for the reward helper), `updater.py` (in-app update: download from GitHub releases, SHA-256 check, a swap script that rolls back on failure), `window.py` (WebView2/WKWebView window and pop-out), `static/` (the page). |
 | `live/` | Reward helper pieces: `eelog.py` (log events), `ocr.py` (window lookup, capture, OCR), `match.py` (fuzzy names, squad size, ranking), `reward.py`, `synthetic.py` (drawn test screens), `cli.py`. |
 | `builds/` | Build suggestions for guns and frames (see Builds below). |
@@ -85,7 +85,7 @@ free 127.0.0.1 port and opens the page in its own window, or in a Chrome/Edge ap
 The page (`app/static/index.html`) is plain JavaScript that calls the server's JSON API.
 `index.html` holds the markup; its style and script are split by area into `app/static/page/`
 (`style.css`, then `core.js`, `views.js`, `filters.js`, `table.js`, `overview.js`, `shell.js`,
-`rewards.js`, `focus.js`, `render.js`, `events.js`). The server fills each `//@include` line in
+`rewards.js`, `focus.js`, `tau.js`, `wins.js`, `render.js`, `events.js`). The server fills each `//@include` line in
 when it serves the page (`server.page_source()`), so the browser still gets one page with one
 script scope, and tests read the same assembled page.
 

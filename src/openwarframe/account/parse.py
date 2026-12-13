@@ -102,7 +102,7 @@ def _mongo_date(v) -> datetime | None:
 
 
 # syndicates newer than the community export's list (Update 45 notes name them)
-SYNDICATE_FALLBACK = {"TauFornaxSyndicate": "Fornax Alliance"}
+SYNDICATE_FALLBACK = {"TauFornaxSyndicate": "Fornax Alliance", "HighMoonSyndicate": "Cleaving Glaive"}
 
 
 def _syndicate_name(codex: Codex | None, tag: str) -> str:

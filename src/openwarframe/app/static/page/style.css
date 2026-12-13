@@ -251,3 +251,8 @@ th.tipoff .tiptext{display:none}
 .wb-tip{background:var(--cyan-soft); border-radius:8px; padding:8px 10px; font-size:13px}
 .wb-hint{margin:0}
 .sr{position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap}
+/* Tau planner and Easy wins */
+.focus>h2{margin:4px 0 -6px; font:700 17px var(--body)}
+.wins{display:grid; grid-template-columns:repeat(auto-fill,minmax(320px,1fr)); gap:12px; align-items:start}
+.tau-list{margin:0; padding-left:1.1em; display:grid; gap:4px; font-size:13px}
+.box details summary{cursor:pointer; color:var(--muted); font-size:13px}

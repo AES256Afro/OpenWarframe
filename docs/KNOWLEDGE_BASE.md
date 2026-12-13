@@ -65,6 +65,34 @@ How the plan is built (`src/openwarframe/guide/mastery.py`):
    threshold (2,500 x rank^2) is met. Items above the rank being worked toward wait.
 4. Each phase takes its title and fallbacks from the source that contributes most.
 
+## Tau planner
+
+`kb/tau/tau.yaml` drives the Tau page (`src/openwarframe/guide/tau.py`). Drop chances come from
+the codex (DE's drop tables); this file holds what the game data does not:
+
+| Key | Holds |
+| --- | --- |
+| `groups` | The new Tau items by group (Warframes, weapons, Caustic and Sensate mods, arcanes, augments, Primes), as uniqueNames, with a note per group. |
+| `syndicates` | Fornax Alliance and Cleaving Glaive: each rank's title, the standing it asks for on its own, its maximum, credits, sacrifice and unlocks; the turn-in items and what each is worth; the profile key for the daily allowance. |
+| `vendors` | Vendor offers the game data doesn't carry (Takkatamma, Helamek, Catulast...), with cost and rank. |
+| `advice` | Short how-to entries, each marked `official` (patch notes, DE) or `community` (shown as a third-party guide). |
+| `bounty_hubs`, `mission_aliases` | DE's internal bounty and mission names mapped to what the game shows (Casino is Lastbloom Lounge, Ooid is Sandstorm Survival). |
+| `score_ignore`, `enemy_notes` | Drops that show but don't rank a pool (Chips), and where each Tau enemy family fights. |
+
+The profile keeps syndicate standing as a running total (Fornax rank 2 starts at 27,000). The
+planner adds the per-rank amounts up to the current rank to find where the rank starts.
+
+## Easy wins
+
+`kb/account/` backs the Easy wins page (`src/openwarframe/guide/easy_wins.py`):
+
+| File | Holds |
+| --- | --- |
+| `quests.yaml` | Each quest's reward, what it opens and where it starts, and `not_quests` (keys the game files as quests that are not). |
+| `wins.yaml` | Currencies worth spending (item, smallest amount worth a card, the vendor that takes it) and weekly rewards with the quest each needs. |
+
+The other checks read the profile and inventory directly and need no kb entry.
+
 ## Categories and first-pass content
 
 | Category | Examples of entries to write first |

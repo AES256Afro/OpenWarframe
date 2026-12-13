@@ -6,6 +6,7 @@ are read; everything else is ignored, so newer game versions keep working.
 
 from __future__ import annotations
 
+import contextlib
 import json
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
@@ -66,6 +67,11 @@ class Inventory:
     mods: dict[str, dict] = field(default_factory=dict)  # uniqueName -> {"unranked": n, "ranks": [lvl, ...]}
     # Warframes fed to the Helminth (InfestedFoundry.ConsumedSuits); None = no Helminth data in the file
     helminth_fed: list[str] | None = None
+    # QuestKeys: quest key uniqueName -> finished; None = no quest data in the file
+    quests: dict[str, bool] | None = None
+    founder: int | None = None  # Founder pack tier (Founder), None when absent
+    focus: dict[str, int] = field(default_factory=dict)  # FocusXP: school code -> unspent Focus
+    evolutions: dict[str, int] = field(default_factory=dict)  # EvolutionProgress: Incarnon weapon -> rank
 
     def owns(self, unique_name: str) -> bool:
         return self.equipment.get(unique_name, 0) > 0
@@ -161,6 +167,20 @@ def parse_inventory(data: dict, *, source: str = "file") -> Inventory:
             for c in foundry.get("ConsumedSuits") or []
             if isinstance(c, dict) and isinstance(c.get("s"), str)
         ]
+    if isinstance(data.get("QuestKeys"), list):
+        inv.quests = {}
+        for e in _rows(data, "QuestKeys"):
+            t = _type(e)
+            if t:
+                inv.quests[t] = inv.quests.get(t, False) or e.get("Completed") is True
+    focus = data.get("FocusXP")
+    if isinstance(focus, dict):
+        inv.focus = {k: n for k, v in focus.items() if isinstance(k, str) and (n := _count(v)) > 0}
+    for e in _rows(data, "EvolutionProgress"):
+        t = _type(e)
+        if t:
+            inv.evolutions[t] = _count(e.get("Rank"))
+    inv.founder = _amount(data.get("Founder"))
     # wallet values end up on screen: only whole numbers get through, whatever the file says
     inv.endo = _amount(data.get("FusionPoints"))
     inv.regal_aya = _amount(data.get("PrimeTokens"))
@@ -195,4 +215,8 @@ def unwrap(data):
 
 def load_inventory(path: Path) -> Inventory:
     data = unwrap(json.loads(Path(path).read_text(encoding="utf-8-sig")))
-    return parse_inventory(data, source=str(path))
+    inv = parse_inventory(data, source=str(path))
+    # when the inventory was saved, not when it was read: an old file must look old
+    with contextlib.suppress(OSError):
+        inv.loaded_at = datetime.fromtimestamp(Path(path).stat().st_mtime, UTC)
+    return inv

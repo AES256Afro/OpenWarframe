@@ -95,11 +95,37 @@ def turn_in_sources(tau: dict, syn: dict) -> list[dict]:
     return out
 
 
-def _source_line(src: dict) -> str:
-    what = ", ".join(f"{d['name']} {_pct(d['chance'])}" for d in src["top"][:4])
+def _rank_needs(syn: dict) -> dict[str, list[int]]:
+    """Items a rank-up is still short of, with the ranks that ask for them."""
+    out: dict[str, list[int]] = {}
+    nxt = syn.get("next") or {}
+    for x in nxt.get("sacrifice", []):
+        if x.get("short"):
+            out.setdefault(x["name"], []).append(nxt["rank"])
+    for x in syn.get("later") or []:
+        out.setdefault(x["name"], []).extend(x["ranks"])
+    return out
+
+
+def _wanted(src: dict, needs: dict[str, list[int]]) -> list[str]:
+    names = [_split(d["name"])[1] for d in src["top"]]
+    return [n for n in dict.fromkeys(names) if n in needs]
+
+
+def _source_line(src: dict, needs: dict[str, list[int]] | None = None) -> str:
+    shown = src["top"][:4]
+    what = ", ".join(f"{d['name']} {_pct(d['chance'])}" for d in shown)
     rot = src["rotation"] if src["rotation"] and len(src["rotation"]) == 1 else None
     where = src["label"] + (f", rotation {rot}" if rot else "")
-    return f"{where}: about {_num(src['standing'])} standing {_per(src['pool'], rot)} ({what})"
+    line = f"{where}: about {_num(src['standing'])} standing {_per(src['pool'], rot)} ({what})"
+    wanted = _wanted(src, needs or {})
+    if wanted:
+        ranks = _ranks(sorted({r for n in wanted for r in needs[n]}))
+        if len(wanted) == len({_split(d["name"])[1] for d in shown}):
+            line += f". Needed for {ranks}"
+        else:
+            line += f". {_and(wanted)}: needed for {ranks}"
+    return line
 
 
 def _plan_lines(plan: dict) -> tuple[int, list[str]]:
@@ -224,18 +250,22 @@ def _earn_step(tau: dict, syn: dict, after: int | None) -> dict | None:
     if not source or after == 0:
         return None
     tiers = _bounty_tiers(tau)
-    short = {x["name"] for x in (syn.get("next") or {}).get("sacrifice", []) if x.get("short")}
+    needs = _rank_needs(syn)
+    # the earliest rank-up that is short of a card wins, then the better chance
     pick, why = None, None
     for tier, pool in sorted(tiers.items()):
         for rot in pool.get("rotations", []):
             for d in rot.get("drops", []):
-                qty, name = _split(d["name"])
-                if name in short and (pick is None or d["chance"] > why[0]):
-                    pick, why = tier, (d["chance"], d["name"], name)
-    nxt = syn.get("next") or {}
+                _qty, name = _split(d["name"])
+                if name not in needs:
+                    continue
+                key = (min(needs[name]), -(d["chance"] or 0))
+                if why is None or key < why[0]:
+                    pick, why = tier, (key, d)
     if pick:
+        rank, d = why[0][0], why[1]
         detail = (
-            f"Pick level {pick}: {_pct(why[0])} a bounty for {why[1]}, which rank {nxt.get('rank')} asks for."
+            f"Pick level {pick}: {_pct(d['chance'])} a bounty for {d['name']}, which rank {rank} asks for."
         )
     elif tiers:
         pick = max(tiers, key=lambda k: int(k.split("-")[0]))
@@ -257,29 +287,41 @@ def _earn_step(tau: dict, syn: dict, after: int | None) -> dict | None:
 def _farm_step(tau: dict, syn: dict, after: int | None, steel_path_open: bool) -> dict | None:
     """Turn-in items to collect: the only standing source for some syndicates, and the way
     to keep going once today's limit is reached."""
-    sources = turn_in_sources(tau, syn)[:3]
+    needs = _rank_needs(syn)
+
+    def order(src: dict) -> tuple:
+        ranks = [r for n in _wanted(src, needs) for r in needs[n]]
+        # what a rank-up is short of first (the next rank before later ones), then standing
+        return (min(ranks) if ranks else 99, -src["standing"])
+
+    sources = sorted(turn_in_sources(tau, syn), key=order)[:3]
     if not sources:
         return None
     t = syn.get("tonight") or {}
     things = "cards" if t.get("standing_from") else "specimens"
-    items = [_source_line(s) for s in sources]
+    items = [_source_line(s, needs) for s in sources]
     if steel_path_open and t.get("steel_path_note"):
         items.append(t["steel_path_note"])
+    first = f"Sources of {things} a rank-up still needs come first." if _wanted(sources[0], needs) else ""
     if after == 0:
         return _step(
             f"Today's {syn['name']} limit is reached: farm {things} for tomorrow",
-            f"Standing past the limit is lost, but {things} keep until you turn them in.",
+            f"Standing past the limit is lost, but {things} keep until you turn them in. {first}".strip(),
             items,
             "limit",
         )
     if t.get("standing_from"):
         return _step(
             f"{things.capitalize()} from bounties: turn them in while today's limit has room, keep the rest",
-            None,
+            first or None,
             items,
         )
     fits = f"{_num(after)} more standing fits today; " if after else ""
-    return _step(f"Farm {things}, then turn them in", f"{fits}{things} you can't turn in today keep.", items)
+    return _step(
+        f"Farm {things}, then turn them in",
+        f"{fits}{things} you can't turn in today keep. {first}".strip(),
+        items,
+    )
 
 
 def _shop_step(syn: dict) -> dict | None:

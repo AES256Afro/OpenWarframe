@@ -203,6 +203,95 @@ def test_syndicate_standing_is_a_running_total(tmp_path: Path):
     assert s["next"] is None and (s["in_rank"], s["rank_width"]) == (0, 70000)
 
 
+class _Names:
+    def name_of(self, unique_name: str) -> str:
+        return unique_name.rsplit("/", 1)[-1]
+
+
+def _real_syndicate(tag: str) -> tuple[dict, dict[int, dict]]:
+    kb = yaml.safe_load((kb_dir() / "tau" / "tau.yaml").read_text(encoding="utf-8"))
+    syn = next(s for s in kb["syndicates"] if s["tag"] == tag)
+    return syn, {r["rank"]: r for r in syn["ranks"]}
+
+
+FORNAX = "/Lotus/Types/Gameplay/TauFornax/Resources/"
+GLAIVE = "/Lotus/Types/Gameplay/TauHighMoon/Pickups/"
+
+
+def _cards(**counts: int) -> Inventory:
+    inv = Inventory(loaded_at=datetime(2026, 12, 12, tzinfo=UTC), source="x", credits=150000)
+    inv.misc.update({FORNAX + k: v for k, v in counts.items()})
+    return inv
+
+
+def _plan(syn, ranks, rank: int, standing: int, inv: Inventory, left: int | None) -> dict:
+    floor = sum(int(ranks[k]["standing"]) for k in range(1, rank + 1))
+    return tau_mod.turn_in_plan(syn, rank, standing, floor, inv, _Names(), left, ranks)
+
+
+def test_turn_ins_stop_at_the_rank_cap_then_rank_up_and_keep_later_sacrifices():
+    syn, ranks = _real_syndicate("TauFornaxSyndicate")
+    inv = _cards(
+        TauFornaxDogTagJoker=3,
+        TauFornaxDogTagJack=9,
+        TauFornaxDogTagQueen=1,
+        TauFornaxDogTagKing=5,
+        TauFornaxDogTagAce=2,
+        TauFornaxResourceLastbloomSignet=377,
+        TauFornaxResourceChips=366500,
+    )
+    # rank 1 runs from 5,000 to 27,000, so 4,000 fits before the rank-up
+    plan = _plan(syn, ranks, 1, 23000, inv, 23500)
+    first, up, second = plan["steps"]
+    assert first["standing"] == 4000 and up == {"kind": "rank_up", "rank": 2, "title": "Feature"}
+    # the rank 2 sacrifice (2 Jacks) and the Queens, Kings and Aces ranks 3 to 5 ask for stay
+    assert second["standing"] == 6500
+    used: dict[str, int] = {}
+    for st in (first, second):
+        for x in st["items"]:
+            used[x["name"]] = used.get(x["name"], 0) + x["count"]
+    assert used == {"TauFornaxDogTagJoker": 3, "TauFornaxDogTagJack": 7, "TauFornaxDogTagKing": 1}
+    assert plan["spare_total"] == 10500
+    keep = {k["name"]: (k["held"], k["need"], k["ranks"]) for k in plan["keep"]}
+    assert keep["TauFornaxDogTagJack"] == (9, 2, [2])
+    assert keep["TauFornaxDogTagAce"] == (2, 5, [5])
+
+
+def test_no_rank_up_without_the_sacrifice_or_past_the_daily_limit():
+    syn, ranks = _real_syndicate("TauFornaxSyndicate")
+    inv = _cards(TauFornaxDogTagJoker=3, TauFornaxDogTagJack=9, TauFornaxResourceChips=366500)
+    # no Lastbloom Signets: fill the rank, stop there
+    plan = _plan(syn, ranks, 1, 23000, inv, 23500)
+    assert [st["kind"] for st in plan["steps"]] == ["turn_in"] and plan["steps"][0]["standing"] == 4000
+    # 2,500 left today: an exact fill with a Joker, and still no rank-up
+    plan = _plan(syn, ranks, 1, 23000, inv, 2500)
+    assert [(st["kind"], st["standing"]) for st in plan["steps"]] == [("turn_in", 2500)]
+    # nothing spare: no steps at all
+    assert _plan(syn, ranks, 1, 23000, _cards(TauFornaxDogTagJack=2), 23500)["steps"] == []
+
+
+def test_specimens_shared_by_two_items_are_kept_once():
+    syn, ranks = _real_syndicate("HighMoonSyndicate")
+    inv = Inventory(loaded_at=datetime(2026, 12, 12, tzinfo=UTC), source="x", credits=150000)
+    inv.misc.update(
+        {
+            GLAIVE + "HMSyndicateMedallionA": 2,
+            GLAIVE + "HMSyndicateMedallionBase": 1,
+            GLAIVE + "HMSyndicateMedallionB": 4,
+            GLAIVE + "HMSyndicateMedallionC": 5,
+            GLAIVE + "HMSyndicateMedallionD": 2,
+            GLAIVE + "HMSyndicateMedallionE": 2,
+        }
+    )
+    plan = _plan(syn, ranks, 2, 27000, inv, 28000)
+    # ranks 3 to 5 ask for one A-or-Base, 3 B, 2 C, 4 D and 3 E
+    [step] = plan["steps"]
+    assert step["standing"] == plan["spare_total"] == 2 * 500 + 1000 + 3 * 2000
+    keep = {k["name"]: (k["held"], k["need"]) for k in plan["keep"]}
+    assert keep["HMSyndicateMedallionA"] == (3, 1)
+    assert keep["HMSyndicateMedallionD"] == (2, 4)
+
+
 def test_quest_done_from_profile_or_inventory(tmp_path: Path):
     cx = _codex(tmp_path)
     joined = _report(cx, 5000, 1)

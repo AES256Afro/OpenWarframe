@@ -29,8 +29,16 @@ function tauSyndicate(s){
     if(n.unlocks) h+='<li class="muted">Unlocks '+esc(n.unlocks)+'</li>';
     h+='</ul>';
   } else if(s.joined) h+='<p>Top rank.</p>';
+  var pl=s.plan;
+  if(pl&&(pl.steps||[]).length){
+    h+='<h3>Do now</h3><ol class="tau-list">'+pl.steps.map(function(st){
+      if(st.kind==="rank_up") return '<li><b>Rank up to '+esc(st.title||("rank "+st.rank))+'</b></li>';
+      return '<li>Turn in '+st.items.map(function(x){return x.count+' × '+esc(x.name)}).join(', ')+' <span class="muted">'+tauNum(st.standing)+' standing</span></li>';
+    }).join('')+'</ol><p class="muted">Stops at the standing this rank can hold and at today\'s limit; anything past those is lost.</p>';
+  }
   if((s.in_hand||[]).length){
-    h+='<h3>Carrying <span class="muted">'+tauNum(s.in_hand_total)+' standing</span></h3><ul class="tau-list">'+s.in_hand.map(function(x){return '<li>'+x.count+' × '+esc(x.name)+' <span class="muted">'+tauNum(x.standing)+'</span></li>'}).join('')+'</ul>';
+    h+='<h3>Carrying <span class="muted">'+tauNum(s.in_hand_total)+' standing'+(pl?', '+tauNum(pl.spare_total)+' of it spare':'')+'</span></h3><ul class="tau-list">'+s.in_hand.map(function(x){return '<li>'+x.count+' × '+esc(x.name)+' <span class="muted">'+tauNum(x.standing)+'</span></li>'}).join('')+'</ul>';
+    if(pl&&pl.keep.length) h+='<details><summary>Kept for later rank-ups</summary><ul class="tau-list">'+pl.keep.map(function(k){return '<li>'+esc(k.name)+': keep '+Math.min(k.held,k.need)+' of '+k.held+' <span class="muted">'+(k.ranks.length>1?'ranks ':'rank ')+k.ranks.join(', ')+(k.held<k.need?'; '+(k.need-k.held)+' more needed':'')+'</span></li>'}).join('')+'</ul></details>';
   }
   if((s.standing_items||[]).length) h+='<details><summary>What each turn-in is worth</summary><ul class="tau-list">'+s.standing_items.map(function(x){return '<li>'+esc(x.name)+' <span class="muted">'+tauNum(x.standing)+'</span></li>'}).join('')+'</ul></details>';
   if(s.earn) h+='<p class="muted">'+esc(s.earn)+'</p>';

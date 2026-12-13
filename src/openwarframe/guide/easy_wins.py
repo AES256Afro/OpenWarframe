@@ -210,7 +210,7 @@ def syndicate_capped_win(report: Report, codex: Codex) -> dict | None:
 
 
 def tau_wins(tau: dict | None) -> list[dict]:
-    """From the Tau planner: rank-ups you can do now, and standing items held."""
+    """From the Tau planner: the turn-ins and rank-ups that fit today."""
     out: list[dict] = []
     if not tau or not tau.get("available"):
         return out
@@ -228,31 +228,37 @@ def tau_wins(tau: dict | None) -> list[dict]:
         )
         return out
     for s in tau.get("syndicates", []):
-        nxt = s.get("next") or {}
-        if nxt.get("ready"):
-            out.append(
-                _win(
-                    f"tau_rank_{s['tag']}",
-                    "Syndicates",
-                    f"Rank up {s['name']} to {nxt.get('title')}",
-                    "You have the standing, the sacrifice and the credits.",
-                    "now",
-                    link="tau",
+        steps = (s.get("plan") or {}).get("steps") or []
+        turned = sum(st["standing"] for st in steps if st["kind"] == "turn_in")
+        up = next((st for st in steps if st["kind"] == "rank_up"), None)
+        if not steps:
+            continue
+        if turned and up:
+            title = f"Turn in {turned:,} {s['name']} standing and rank up to {up['title']}"
+        elif up:
+            title = f"Rank up {s['name']} to {up['title']}"
+        else:
+            title = f"Turn in {turned:,} {s['name']} standing"
+        w = _win(
+            f"tau_turnin_{s['tag']}",
+            "Syndicates",
+            title,
+            "Only what fits before the rank's standing cap and today's limit, in this order; the "
+            "cards and specimens later rank-ups ask for are kept.",
+            "now",
+            link="tau",
+        )
+        for st in steps:
+            if st["kind"] == "rank_up":
+                w["items"].append(
+                    {"name": f"Rank up to {st['title']}", "note": "you hold the sacrifice and credits"}
                 )
-            )
-        if s.get("in_hand_total"):
-            w = _win(
-                f"tau_turnin_{s['tag']}",
-                "Syndicates",
-                f"Turn in {s['in_hand_total']:,} {s['name']} standing you are carrying",
-                "Keep the ones the next rank-up asks for. Turn-ins count against the daily standing limit.",
-                "now",
-                link="tau",
-            )
-            w["items"] = [
-                {"name": x["name"], "note": f"{x['count']} x, {x['standing']:,}"} for x in s["in_hand"]
-            ]
-            out.append(w)
+            else:
+                w["items"] += [
+                    {"name": f"Turn in {x['count']} x {x['name']}", "note": f"{x['standing']:,}"}
+                    for x in st["items"]
+                ]
+        out.append(w)
     return out
 
 

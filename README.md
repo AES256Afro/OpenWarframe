@@ -122,7 +122,10 @@ to go and how much mastery it gives.
 
 A planner for the Update 45 loot. **Fornax Alliance** and **Cleaving Glaive** show your rank,
 how much standing the next rank needs and how many days that is at your daily limit, the
-sacrifice items you hold and where to get the rest, and the turn-in items you carry. **Missions
+sacrifice items you hold and where to get the rest, and the turn-in items you carry. **Do now**
+lists what to turn in: only as much as the rank can still hold and today's limit allows, then
+the rank-up when you hold its sacrifice, then more turn-ins. Cards and specimens that a later
+rank-up asks for are kept back. **Missions
 and bounties** ranks every Fornax and Perita mission and every Fornax bounty by the chance one
 run drops something you still need; **Enemies** does the same per kill (Sump Dazannah for the
 Caustic mods, the Hokra Brothers on the Steel Path for their arcanes). **Every new Tau item**

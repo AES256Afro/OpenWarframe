@@ -3,7 +3,7 @@
 What changed in each release, newest first. Releases are on
 [GitHub](https://github.com/AES256Afro/OpenWarframe/releases).
 
-## Unreleased
+## 0.31.2
 
 - **Farm what a rank-up needs first.** In Tonight on Tau, the list of places to farm cards or
   specimens now puts the sources of items a rank-up is still short of first: the next rank's

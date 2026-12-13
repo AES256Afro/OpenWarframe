@@ -3,7 +3,7 @@
 What changed in each release, newest first. Releases are on
 [GitHub](https://github.com/AES256Afro/OpenWarframe/releases).
 
-## Unreleased
+## 0.31.0
 
 - **Tonight on Tau: a goal guide at the top of the Tau page.** Pick a goal (Best mix, Max
   Fornax Alliance, Max Cleaving Glaive, New gear, Mastery) and get numbered steps for tonight:

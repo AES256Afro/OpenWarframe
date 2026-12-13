@@ -3,6 +3,15 @@
 What changed in each release, newest first. Releases are on
 [GitHub](https://github.com/AES256Afro/OpenWarframe/releases).
 
+## Unreleased
+
+- **Tau turn-in advice respects the rank cap and later sacrifices.** The Tau page and the Easy
+  wins card used to offer every card and specimen you carry, though standing past the rank's
+  cap is lost and the same cards are the sacrifice for ranks 3 to 5. The syndicate box now has
+  a **Do now** list: turn-ins that fill the rank without going over it or today's limit, the
+  rank-up when you hold its sacrifice and credits, then turn-ins into the next rank. What later
+  rank-ups ask for is kept and listed under "Kept for later rank-ups".
+
 ## 0.30.1
 
 - **Get inventory from game works again.** Since Update 45 the game no longer keeps request

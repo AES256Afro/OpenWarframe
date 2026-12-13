@@ -105,21 +105,23 @@ def test_wins_without_inventory_use_the_profile_only(tmp_path: Path):
 
 
 def test_tau_cards_follow_the_planner():
+    turn_in = {"kind": "turn_in", "standing": 4000, "items": [{"name": "Jack", "count": 4, "standing": 4000}]}
+    up = {"kind": "rank_up", "rank": 2, "title": "Feature"}
     tau = {
         "available": True,
         "quest_done": True,
         "syndicates": [
-            {
-                "tag": "TauFornaxSyndicate",
-                "name": "Fornax Alliance",
-                "next": {"ready": True, "title": "Feature"},
-                "in_hand_total": 2500,
-                "in_hand": [{"name": "Fornax Alliance Jack Card", "count": 2, "standing": 2000}],
-            }
+            {"tag": "TauFornaxSyndicate", "name": "Fornax Alliance", "plan": {"steps": [turn_in, up]}},
+            {"tag": "HighMoonSyndicate", "name": "Cleaving Glaive", "plan": {"steps": []}},
+            {"tag": "Other", "name": "Other", "plan": None},
         ],
     }
-    ids = [w["id"] for w in ew.tau_wins(tau)]
-    assert ids == ["tau_rank_TauFornaxSyndicate", "tau_turnin_TauFornaxSyndicate"]
+    [card] = ew.tau_wins(tau)
+    assert card["id"] == "tau_turnin_TauFornaxSyndicate"
+    assert card["title"] == "Turn in 4,000 Fornax Alliance standing and rank up to Feature"
+    assert [i["name"] for i in card["items"]] == ["Turn in 4 x Jack", "Rank up to Feature"]
+    tau["syndicates"][0]["plan"]["steps"] = [up]
+    assert ew.tau_wins(tau)[0]["title"] == "Rank up Fornax Alliance to Feature"
     assert [w["id"] for w in ew.tau_wins({"available": True, "quest_done": False})] == ["tau_quest"]
     assert ew.tau_wins({"available": False}) == []
 

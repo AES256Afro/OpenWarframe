@@ -181,6 +181,89 @@ def _best(sources: list[dict]) -> str | None:
     return f"{s['where']}: {s['detail']}"
 
 
+def _fill(spares: list[dict], limit: int) -> tuple[int, list[dict]]:
+    """Turn-ins from ``spares`` worth as much of ``limit`` as possible without going over it.
+
+    Standing past a rank's cap or the daily limit is lost, so this is a small bounded
+    knapsack over the spare counts; ``limit`` is at most one rank's width, which keeps it small.
+    """
+    order = sorted(spares, key=lambda x: x["value"])
+    reach: dict[int, tuple] = {0: ()}
+    for i, sp in enumerate(order):
+        for total, used in list(reach.items()):
+            for k in range(1, sp["count"] + 1):
+                t = total + k * sp["value"]
+                if t > limit:
+                    break
+                reach.setdefault(t, (*used, (i, k)))
+    best = max(reach)
+    return best, [
+        {"name": order[i]["name"], "count": k, "standing": k * order[i]["value"]} for i, k in reach[best]
+    ]
+
+
+def turn_in_plan(
+    syn: dict,
+    rank: int,
+    standing: int,
+    floor: int,
+    inventory: Inventory,
+    codex: Codex,
+    daily_left: int | None,
+    ranks: dict[int, dict],
+) -> dict:
+    """What to turn in now, and whether a rank-up fits in between.
+
+    Cards and specimens are both turn-in items and the sacrifice for later rank-ups, so
+    the plan keeps what every rank above this one asks for. Turn-ins stop at the standing
+    the current rank can still hold and at today's limit; when that fills the rank and the
+    sacrifice and credits are there, it ranks up and fills the next rank the same way.
+    """
+    future = [
+        (set(_ids(s["item"])), int(s["count"]), r["rank"])
+        for r in syn.get("ranks", [])
+        if r["rank"] > rank
+        for s in r.get("sacrifice", [])
+    ]
+    spares, keep = [], []
+    for t in syn.get("standing_items", []):
+        ids = set(_ids(t["item"]))
+        held = _held(list(ids), inventory) or 0
+        wanted = [(c, rk) for need_ids, c, rk in future if need_ids & ids]
+        need = sum(c for c, _ in wanted)
+        name = codex.name_of(_ids(t["item"])[0])
+        if held and need:
+            keep.append({"name": name, "held": held, "need": need, "ranks": sorted({rk for _, rk in wanted})})
+        if held > need:
+            spares.append({"name": name, "value": int(t["standing"]), "count": held - need})
+
+    def width(r: int) -> int:
+        nxt, cur = ranks.get(r + 1), ranks.get(r, {})
+        return int(nxt.get("standing") or 0) if nxt else int(cur.get("max") or 0)
+
+    budget = daily_left if daily_left is not None else 10**9
+    room = max(0, floor + width(rank) - standing)
+    steps: list[dict] = []
+    total, items = _fill(spares, min(room, budget))
+    if items:
+        steps.append({"kind": "turn_in", "items": items, "standing": total})
+    nxt = ranks.get(rank + 1)
+    if nxt and total == room:
+        sacrifice_ok = all(
+            (_held(_ids(s["item"]), inventory) or 0) >= int(s["count"]) for s in nxt.get("sacrifice", [])
+        )
+        credits_ok = (inventory.credits or 0) >= int(nxt.get("credits") or 0)
+        if sacrifice_ok and credits_ok:
+            steps.append({"kind": "rank_up", "rank": nxt["rank"], "title": nxt.get("title")})
+            used = {x["name"]: x["count"] for x in items}
+            left = [{**sp, "count": sp["count"] - used.get(sp["name"], 0)} for sp in spares]
+            more, items2 = _fill([sp for sp in left if sp["count"]], min(width(rank + 1), budget - total))
+            if items2:
+                steps.append({"kind": "turn_in", "items": items2, "standing": more})
+    spare_total = sum(sp["value"] * sp["count"] for sp in spares)
+    return {"steps": steps, "keep": keep, "spare_total": spare_total, "room": room}
+
+
 def build_syndicates(
     report: Report,
     inventory: Inventory | None,
@@ -246,6 +329,11 @@ def build_syndicates(
                     {"name": codex.name_of(ids[0]), "count": n, "standing": n * int(t["standing"])}
                 )
         left = (daily_left or {}).get(syn.get("daily_key", ""))
+        plan = (
+            turn_in_plan(syn, rank, standing, floor, inventory, codex, left, ranks)
+            if inventory is not None
+            else None
+        )
         out.append(
             {
                 "tag": syn["tag"],
@@ -253,6 +341,7 @@ def build_syndicates(
                 "daily_left": left,
                 "in_hand": in_hand,
                 "in_hand_total": sum(x["standing"] for x in in_hand),
+                "plan": plan,
                 "standing_items": [
                     {"name": codex.name_of(_ids(t["item"])[0]), "standing": t["standing"]}
                     for t in syn.get("standing_items", [])

@@ -3,7 +3,7 @@
 What changed in each release, newest first. Releases are on
 [GitHub](https://github.com/AES256Afro/OpenWarframe/releases).
 
-## Unreleased
+## 0.31.3
 
 - **How far your spares go tomorrow.** Once a Tau syndicate's daily limit is reached, the farming step
   says how much of the next day's turn-ins the spare cards or specimens already cover, and how

@@ -107,6 +107,29 @@ not finished leveling, Foundry status, spare Prime parts and your wallet.
 
 ![Relics to crack](docs/screenshots/crack.png)
 
+### Easy wins
+
+Checks your profile and inventory for things you can do now for little effort and lists them
+by effort: a menu away, a mission or two, takes a while. It looks for intrinsic points you can
+already spend, finished Foundry items, blueprints you can afford, Catalysts, Reactors, adapters,
+lenses and Incarnon Genesis adapters not installed, loose Archon Shards (and which colors fuse),
+veiled rivens, syndicates sitting at full standing, banked Focus, quests started and not
+finished, uncleared junctions and Tau nodes, weekly rewards your quests have opened, currencies
+with a vendor that takes them, and the Founder exclusives on your account. Each card says where
+to go and how much mastery it gives.
+
+### Tau
+
+A planner for the Update 45 loot. **Fornax Alliance** and **Cleaving Glaive** show your rank,
+how much standing the next rank needs and how many days that is at your daily limit, the
+sacrifice items you hold and where to get the rest, and the turn-in items you carry. **Missions
+and bounties** ranks every Fornax and Perita mission and every Fornax bounty by the chance one
+run drops something you still need; **Enemies** does the same per kill (Sump Dazannah for the
+Caustic mods, the Hokra Brothers on the Steel Path for their arcanes). **Every new Tau item**
+lists the Warframes, weapons, mods, arcanes and Primes with what you own, the best source for
+each part, vendor costs, and warframe.market prices on request. Drop chances come from DE's drop
+tables; vendor prices and rank costs come from `kb/tau/tau.yaml`, which links its sources.
+
 ### Live
 
 Current fissures, void storms, invasions and Baro Ki'Teer, matched to your relics and needs. It

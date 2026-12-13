@@ -1,0 +1,260 @@
+"""The Tau loot planner: DE's Fornax bounty table, syndicate rank math, the ranked reward
+pools, and the Tau page wiring. No network."""
+
+from __future__ import annotations
+
+import sqlite3
+from datetime import UTC, datetime
+from pathlib import Path
+
+import yaml
+
+from openwarframe.account import parse_profile
+from openwarframe.app.data import build_app_data
+from openwarframe.app.server import page_source
+from openwarframe.codex import Codex, CodexPayloads, build_codex
+from openwarframe.guide import tau as tau_mod
+from openwarframe.guide.kb import kb_dir
+from openwarframe.inventory import Inventory
+from openwarframe.report import build_report
+from openwarframe.sources.static import de_droptables
+
+from .test_codex_build import CELL, CHASSIS_BP, _drops, _pe, _plus
+
+# shaped like DE's page: a double space in the level, no rotation headers, one stage row
+DE_PAGE = """<html><body><p><b>Last Update:</b>
+10 December, 2026
+<h3 id="otherRewards">Other:</h3><table><tr><th colspan="3">Not this one</th></tr></table>
+<h3 id="tauRewards">Tau Fornax Bounty Rewards:</h3>
+<table><tr><th colspan="3">Level  55 - 60 Tau Fornax Casino Bounty</th></tr>
+<tr><td class="pad-cell"></td><th colspan="2">Final stage</th></tr>
+<tr><td></td><td>Orokin Cell</td><td>Uncommon (20.00%)</td></tr>
+<tr><td></td><td>50000X Chips</td><td>Uncommon (13.16%)</td></tr>
+<tr class="blank-row"><td class="blank-row" colspan="3"></td></tr>
+<tr><th colspan="3">Level  65 - 70 Tau Fornax Docks Bounty</th></tr>
+<tr><td class="pad-cell"></td><th colspan="2">Final stage</th></tr>
+<tr><td></td><td>Rhino Prime Chassis Blueprint</td><td>Rare (5.26%)</td></tr>
+</table></body></html>"""
+
+
+def test_de_droptables_reads_the_fornax_bounties():
+    table = de_droptables.section_html(DE_PAGE, "tauRewards")
+    bounties = de_droptables.parse_bounties(table)
+    assert [b["bountyLevel"] for b in bounties] == [
+        "Level 55 - 60 Tau Fornax Casino Bounty",
+        "Level 65 - 70 Tau Fornax Docks Bounty",
+    ]
+    assert bounties[0]["rewards"]["C"] == [
+        {"itemName": "Orokin Cell", "rarity": "Uncommon", "chance": 20.0, "stage": "Final stage"},
+        {"itemName": "50000X Chips", "rarity": "Uncommon", "chance": 13.16, "stage": "Final stage"},
+    ]
+    assert de_droptables.page_date(DE_PAGE) == "10 December, 2026"
+    assert de_droptables.section_html(DE_PAGE, "nope") is None
+
+
+class _Client:
+    def __init__(self, page: str | Exception) -> None:
+        self.page = page
+
+    def get(self, url: str, **_):
+        if isinstance(self.page, Exception):
+            raise self.page
+        return self.page.encode()
+
+
+def test_de_supplement_only_fills_what_wfcd_lacks():
+    wfcd: dict = {"cetusBountyRewards": [{"bountyLevel": "Level 5 - 15 Cetus Bounty"}]}
+    assert de_droptables.supplement(_Client(DE_PAGE), wfcd) == "10 December, 2026"
+    assert len(wfcd["tauRewards"]) == 2
+    # once WFCD carries the table, DE's page is not read at all
+    assert de_droptables.missing_sections(wfcd) == []
+    assert de_droptables.supplement(_Client(OSError("must not be called")), wfcd) is None
+    # a failure leaves the data as it was
+    bare: dict = {}
+    assert de_droptables.supplement(_Client(OSError("offline")), bare) is None
+    assert bare == {}
+
+
+def _codex(tmp_path: Path) -> Codex:
+    drops = _drops()
+    drops.data["tauRewards"] = de_droptables.parse_bounties(de_droptables.section_html(DE_PAGE, "tauRewards"))
+    drops.data["enemyModTables"].append(
+        {
+            "enemyName": "Sump Captor",
+            "enemyModDropChance": "3.00",
+            "mods": [{"modName": "Orokin Cell", "rarity": "Rare", "chance": 14.29}],
+        }
+    )
+    path = tmp_path / "codex.sqlite"
+    conn = sqlite3.connect(path)
+    build_codex(conn, CodexPayloads(public_export=_pe(), plus=_plus(), drops=drops, market=[]))
+    conn.close()
+    return Codex(path)
+
+
+def test_codex_files_fornax_bounties_under_fornax(tmp_path: Path):
+    cx = _codex(tmp_path)
+    rows = [
+        tuple(r)
+        for r in cx.conn.execute(
+            "SELECT bounty, rotation, stage, item, chance FROM bounty_reward WHERE region = 'Fornax'"
+        )
+    ]
+    assert ("Level 55 - 60 Tau Fornax Casino Bounty", "C", "Final stage", CELL, 20.0) in rows
+    assert ("Level 65 - 70 Tau Fornax Docks Bounty", "C", "Final stage", CHASSIS_BP, 5.26) in rows
+
+
+def test_pools_rank_by_what_you_need_and_skip_ignored(tmp_path: Path):
+    cx = _codex(tmp_path)
+    acts = tau_mod.build_activities(cx, {CELL}, {CELL}, set(), {"Sump ": "Perita"})
+    bounty = next(r for r in acts["runs"] if "Casino" in r["place"])
+    assert (bounty["score"], bounty["best_rotation"], bounty["needs"]) == (
+        20.0,
+        "Final stage",
+        ["Orokin Cell"],
+    )
+    sump = next(e for e in acts["enemies"] if e["place"] == "Sump Captor")
+    # 3% mod roll times 14.29% for this mod
+    assert sump["score"] == round(14.29 * 3 / 100, 3) and sump["mission"] == "Perita"
+    # an ignored item still shows in the table but does not score
+    acts = tau_mod.build_activities(cx, {CELL}, {CELL}, {CELL}, {})
+    bounty = next(r for r in acts["runs"] if "Casino" in r["place"])
+    assert bounty["score"] == 0 and bounty["needs"] == []
+    assert any(d["name"] == "Orokin Cell" for r in bounty["rotations"] for d in r["drops"])
+
+
+def test_bounty_names_read_as_hubs():
+    hubs = {"Casino": "Lastbloom Lounge", "Docks": "Manifold 90-BF"}
+    data = {
+        "a": ["Level 55 - 60 Tau Fornax Casino Bounty: Final stage"],
+        "b": "Level 65 - 70 Tau Fornax Docks Bounty",
+    }
+    assert tau_mod._hub_names(data, hubs) == {
+        "a": ["Lastbloom Lounge bounty, level 55-60: Final stage"],
+        "b": "Manifold 90-BF bounty, level 65-70",
+    }
+
+
+KB = {
+    "syndicates": [
+        {
+            "tag": "TauFornaxSyndicate",
+            "name": "Fornax Alliance",
+            "daily_key": "Taufornax",
+            "standing_items": [{"item": CELL, "standing": 1000}],
+            "ranks": [
+                {"rank": 0, "title": "Neutral", "max": 5000},
+                {"rank": 1, "title": "Curiosity", "standing": 5000, "max": 22000},
+                {
+                    "rank": 2,
+                    "title": "Feature",
+                    "standing": 22000,
+                    "max": 44000,
+                    "credits": 25000,
+                    "sacrifice": [{"item": CELL, "count": 2}],
+                },
+                {"rank": 3, "title": "Headliner", "standing": 44000, "max": 70000},
+            ],
+        }
+    ]
+}
+
+
+def _report(cx: Codex, standing: int, rank: int):
+    profile = {
+        "Results": [
+            {
+                "DisplayName": "Tester",
+                "PlayerLevel": 24,
+                "Missions": [],
+                "Affiliations": [{"Tag": "TauFornaxSyndicate", "Standing": standing, "Title": rank}],
+            }
+        ],
+        "Stats": {},
+    }
+    return build_report(parse_profile(profile, codex=cx, taken_at=datetime(2026, 12, 12, tzinfo=UTC)), cx)
+
+
+def _inv(**misc: int) -> Inventory:
+    inv = Inventory(loaded_at=datetime(2026, 12, 12, tzinfo=UTC), source="x", credits=30000)
+    inv.misc.update(misc)
+    return inv
+
+
+def test_syndicate_standing_is_a_running_total(tmp_path: Path):
+    cx = _codex(tmp_path)
+    # rank 1 starts at 5,000; rank 2 needs 22,000 more, so it starts at 27,000
+    [s] = tau_mod.build_syndicates(_report(cx, 5000, 1), _inv(), cx, KB, {"Taufornax": 28000})
+    assert (s["in_rank"], s["rank_width"], s["daily_left"], s["daily_cap"]) == (0, 22000, 28000, 28000)
+    n = s["next"]
+    assert (n["rank"], n["standing_short"], n["days"], n["ready"]) == (2, 22000, 1, False)
+    assert n["sacrifice"][0]["short"] == 2
+    # standing full and the sacrifice held: ready, and the cards in hand are counted
+    [s] = tau_mod.build_syndicates(_report(cx, 27000, 1), _inv(**{CELL: 3}), cx, KB)
+    assert s["next"]["ready"] and s["next"]["standing_short"] == 0
+    assert s["in_hand_total"] == 3000
+    # not enough credits: not ready
+    poor = _inv(**{CELL: 3})
+    poor.credits = 100
+    [s] = tau_mod.build_syndicates(_report(cx, 27000, 1), poor, cx, KB)
+    assert not s["next"]["ready"]
+    # the top rank holds its own maximum
+    [s] = tau_mod.build_syndicates(_report(cx, 71000, 3), None, cx, KB)
+    assert s["next"] is None and (s["in_rank"], s["rank_width"]) == (0, 70000)
+
+
+def test_quest_done_from_profile_or_inventory(tmp_path: Path):
+    cx = _codex(tmp_path)
+    joined = _report(cx, 5000, 1)
+    assert tau_mod.quest_done(joined, None) is True
+    fresh = build_report(
+        parse_profile(
+            {"Results": [{"DisplayName": "T", "PlayerLevel": 1, "Missions": []}], "Stats": {}},
+            codex=cx,
+            taken_at=datetime(2026, 12, 12, tzinfo=UTC),
+        ),
+        cx,
+    )
+    assert tau_mod.quest_done(fresh, None) is None
+    inv = _inv()
+    inv.quests = {}
+    assert tau_mod.quest_done(fresh, inv) is False
+    inv.quests = {tau_mod.TAU_QUEST: True}
+    assert tau_mod.quest_done(fresh, inv) is True
+    # an inventory saved before Tau, with a profile that has played it
+    inv.quests = {}
+    assert tau_mod._inventory_before_tau(inv, joined) is True
+
+
+def test_tau_knowledge_file_is_well_formed():
+    kb = yaml.safe_load((kb_dir() / "tau" / "tau.yaml").read_text(encoding="utf-8"))
+    assert kb["last_verified"] and kb["sources"]
+    for g in kb["groups"]:
+        assert g["id"] and g["title"] and g["items"]
+        assert all(tau_mod._ids(x) for x in g["items"])
+    for syn in kb["syndicates"]:
+        ranks = [r["rank"] for r in syn["ranks"]]
+        assert ranks == list(range(len(ranks)))
+        for r in syn["ranks"][1:]:
+            assert isinstance(r["standing"], int) and isinstance(r["max"], int)
+            for s in r.get("sacrifice", []):
+                assert tau_mod._ids(s["item"]) and s["count"] > 0
+    assert {a["source"] for a in kb["advice"]} <= {"official", "community"}
+    assert all(v.get("vendor") and v.get("item") for v in kb["vendors"])
+
+
+def test_app_data_carries_both_guides(tmp_path: Path):
+    cx = _codex(tmp_path)
+    d = build_app_data(_report(cx, 5000, 1), cx, None, daily_left={"Taufornax": 1000})
+    assert d["tau"]["available"] and d["tau"]["quest_done"] is True
+    fornax = next(s for s in d["tau"]["syndicates"] if s["tag"] == "TauFornaxSyndicate")
+    assert fornax["daily_left"] == 1000
+    assert d["wins"]["available"] and d["wins"]["has_inventory"] is False
+
+
+def test_tau_and_wins_pages_are_wired_in():
+    page = page_source()
+    for name in ("function renderTau()", "function renderWins()", 'id:"tau"', 'id:"wins"'):
+        assert name in page
+    assert 'kind:"tau"' in page  # market prices for Tau items
+    assert 'VIEW==="tau"' in page and 'VIEW==="wins"' in page

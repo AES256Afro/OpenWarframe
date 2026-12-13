@@ -219,8 +219,9 @@ class AppState:
             try:  # always close, so a failed build never leaves the database file locked
                 parsed = reparse(snap, codex)
                 report = build_report(parsed, codex, inventory=inv)
-                data = build_app_data(report, codex, inv)
-                data["meta"]["standing_left"] = dict(parsed.progression.daily_affiliations)
+                standing_left = dict(parsed.progression.daily_affiliations)
+                data = build_app_data(report, codex, inv, daily_left=standing_left)
+                data["meta"]["standing_left"] = standing_left
                 tr = self._translator(codex.conn)
                 if tr:
                     tr.strings({k: v for k, v in data.items() if k != "meta"})
@@ -241,11 +242,13 @@ class AppState:
         from ..http import CachedClient
         from ..sources.static.market import top_prices
 
-        if kind not in ("relics", "sell", "mods", "pieces"):
+        if kind not in ("relics", "sell", "mods", "pieces", "tau"):
             raise ValueError("unknown price list")
         data = self.build()
         if kind == "pieces":
             rows_ = [p for c in data.get("farm", {}).get("finish", []) for p in c["pieces"]]
+        elif kind == "tau":
+            rows_ = (data.get("tau") or {}).get("items") or []
         else:
             rows_ = data.get(kind, [])
         slugs = {r["id"]: r.get("slug") for r in rows_ if r.get("id")}

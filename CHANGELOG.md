@@ -3,6 +3,29 @@
 What changed in each release, newest first. Releases are on
 [GitHub](https://github.com/AES256Afro/OpenWarframe/releases).
 
+## Unreleased
+
+- **Tau view.** A planner for the Update 45 loot. Fornax Alliance and Cleaving Glaive show your
+  rank, the standing the next rank needs (and how many days that is at your daily limit), the
+  sacrifice you hold and where to get the rest, the turn-in items you carry, and today's
+  standing left. Every Fornax and Perita mission and every Fornax bounty is ranked by the chance
+  one run drops something you still need, and every Tau enemy by the chance per kill, with the
+  full drop table one click away. Every new item (Brysko, Kullervo Prime, the new weapons,
+  Caustic and Sensate mods, the Tau arcanes, the four new augments) shows what you own, the best
+  source for each part, vendor costs and, on request, warframe.market prices. Vendor costs,
+  syndicate ranks and how-to notes are in `kb/tau/tau.yaml` with their sources.
+- **Easy wins view.** Reads your profile and inventory for things you can do now: intrinsic
+  points already paid for, finished Foundry items, affordable blueprints, Catalysts, Reactors,
+  adapters, lenses and Incarnon Genesis adapters not installed, loose Archon Shards, veiled
+  rivens, syndicates at full standing, banked Focus, unfinished quests, uncleared junctions and
+  Tau nodes (Steel Path too), open weekly rewards, currencies worth spending and Founder
+  exclusives. Cards are grouped by effort and give the mastery they are worth.
+- **Fornax bounties.** WFCD's drop data doesn't have the Tau bounty table yet, so the codex reads
+  that one section from DE's drop tables page. Run **Update game data** to get it.
+- The inventory is dated by when the file was saved, so an old file no longer looks new, and the
+  Tau view says when the inventory predates Tau.
+- Cleaving Glaive shows by name on the Syndicates list.
+
 ## 0.29.0
 
 Support for Update 45: Tau (released 2026-12-09). Run **Update game data** to get the new items.

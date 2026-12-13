@@ -19,6 +19,7 @@ class DropData:
     version: str  # WFCD build hash
     modified: int  # DE page last-modified, epoch ms
     data: dict
+    de_supplement: str | None = None  # DE page date when sections WFCD lacks came from DE (de_droptables)
 
 
 def fetch_drops(client: CachedClient, *, force: bool = False) -> DropData:

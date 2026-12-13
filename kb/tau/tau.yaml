@@ -1,0 +1,418 @@
+# Tau (Update 45, 2026-12-09): the new items, the two Tau syndicates and how the
+# activities work. Drop chances are not kept here: they come from DE's drop tables
+# through the codex. This file holds what the game data does not carry yet
+# (export-plus was still on Update 44 data on 2026-12-12): rank tables, vendor
+# offers, and what each activity is.
+#
+# Read by src/openwarframe/guide/tau.py. Facts are paraphrased from the sources below.
+
+last_verified: 2026-12-12
+
+sources:
+  - title: Update 45 patch notes (DE)
+    url: https://www.warframe.com/patch-notes/pc/45-0-0
+  - title: Warframe PC Drops (DE), page dated 10 December 2026
+    url: https://www.warframe.com/droptables
+  - title: Fornax Alliance - WARFRAME Wiki
+    url: https://wiki.warframe.com/w/Fornax_Alliance
+    license: CC BY-NC-SA 3.0
+  - title: Cleaving Glaive - WARFRAME Wiki
+    url: https://wiki.warframe.com/w/Cleaving_Glaive
+    license: CC BY-NC-SA 3.0
+  - title: Takkatamma, Vyathan, Helamek, Garvon, Catulast - WARFRAME Wiki
+    url: https://wiki.warframe.com/w/Takkatamma
+    license: CC BY-NC-SA 3.0
+  - title: Fornax Alliance Portau Cards - WARFRAME Wiki
+    url: https://wiki.warframe.com/w/Fornax_Alliance_Portau_Cards
+    license: CC BY-NC-SA 3.0
+  - title: Brysko - WARFRAME Wiki
+    url: https://wiki.warframe.com/w/Brysko
+    license: CC BY-NC-SA 3.0
+
+# Item groups shown on the Tau screen, in this order. Items are uniqueNames from the
+# Public Export. A warframe or weapon lists its parts through its recipe.
+groups:
+  - id: brysko
+    title: Brysko
+    note: >-
+      The main blueprint is a Tau quest reward. The Chassis, Neuroptics and Systems
+      blueprints are final-stage rewards of the Fornax bounties (Systems from Manifold
+      90-BF, Chassis from Elder Rustgarden, Neuroptics from Lastbloom Lounge), or 20,000
+      Fornax Alliance standing each from Takkatamma at rank 2. Laika comes with Brysko.
+    items:
+      - /Lotus/Powersuits/Brysko/Brysko
+  - id: weapons
+    title: Tau weapons
+    note: >-
+      Parts drop from Fornax missions (rotation C has the best odds in the endless ones)
+      and the transit missions between the Fornax hubs. Vyathan in Manifold 90-BF sells
+      every blueprint for Fornax Alliance standing; the wiki does not list the costs yet.
+      Dabormu takes two Blades and two Handles.
+    items:
+      - /Lotus/Weapons/Sentients/SentBryskoShotgun/SentBryskoShotgunPlayer
+      - /Lotus/Weapons/Sentients/SentEntTonfa/SentEntTonfaWeapon
+      - /Lotus/Weapons/Sentients/SentEntBryskoFists/SentEntBryskoFistWeaponPlayer
+  - id: sensate
+    title: Sensate mods (Tau damage)
+    note: >-
+      Dropped by Fornax Drowner and Alliance enemies. Tau damage is strong against the
+      two Tau factions; see the Tau section of docs/BUILDS.md.
+    items:
+      - /Lotus/Upgrades/Mods/Rifle/WeaponTauDamageMod
+      - /Lotus/Upgrades/Mods/Shotgun/WeaponTauDamageMod
+      - /Lotus/Upgrades/Mods/Pistol/WeaponTauDamageMod
+      - /Lotus/Upgrades/Mods/Melee/WeaponTauDamageMod
+      - /Lotus/Upgrades/Mods/Sentinel/Kubrow/KubrowTauMod
+      - /Lotus/Upgrades/Mods/Archwing/Rifle/ArchwingWeaponTauDamageMod
+      - /Lotus/Upgrades/Mods/Archwing/Melee/ArchwingWeaponTauDamageMod
+  - id: caustic
+    title: Caustic mods (Corrosive dual-stat)
+    note: >-
+      Dropped by the Sump Dazannah Captor, Grenadier and Cataphract, which fight on the
+      Perita nodes.
+    items:
+      - /Lotus/Upgrades/Mods/Rifle/DualStat/CorrosiveFireRateRifleMod
+      - /Lotus/Upgrades/Mods/Shotgun/DualStat/CorrosiveCritDamageShotgunMod
+      - /Lotus/Upgrades/Mods/Pistol/DualStat/CorrosiveCritChancePistolMod
+      - /Lotus/Upgrades/Mods/Melee/DualStat/CorrosiveRangeMeleeMod
+      - /Lotus/Upgrades/Mods/Sentinel/Kubrow/DualStat/KubrowCorrosiveEventMeleeMod
+      - /Lotus/Upgrades/Mods/Archwing/Rifle/ArchwingEventCorrosiveAmmoMaxRifleMod
+      - /Lotus/Upgrades/Mods/Archwing/Melee/ArchwingEventCorrosiveMeleeDamageMeleeMod
+  - id: weakpoint
+    title: Weak point mods
+    note: Rare drops (under 1% of a mod drop) from Drowner enemies.
+    items:
+      - /Lotus/Upgrades/Mods/Rifle/WeaponRifleWeakpointDamageMod
+      - /Lotus/Upgrades/Mods/Rifle/WeaponWeakpointMercyKillRifleMod
+      - /Lotus/Upgrades/Mods/Shotgun/WeaponShotgunWeakpointDamageMod
+      - /Lotus/Upgrades/Mods/Shotgun/WeaponWeakpointMercyKillShotgunMod
+      - /Lotus/Upgrades/Mods/Shotgun/WeaponWeakpointVoidStatusShotgunMod
+      - /Lotus/Upgrades/Mods/Pistol/WeaponPistolWeakpointDamageMod
+      - /Lotus/Upgrades/Mods/Pistol/WeaponWeakpointMercyKillPistolMod
+  - id: other_mods
+    title: Auras, Warframe and Parazon mods
+    note: >-
+      Drowner Alkonost, Brachiolyst and Soldato drop these. The two Kinbound mods are a
+      reward for finishing Jade Shadows: Constellations; players who had already finished it
+      got them with Update 45.
+    items:
+      - /Lotus/Upgrades/Mods/Aura/PlayerStatusChanceAuraMod
+      - /Lotus/Upgrades/Mods/Aura/PlayerOvershieldMaxAuraMod
+      - /Lotus/Upgrades/Mods/Warframe/AvatarParkourArmorRegenMod
+      - /Lotus/Upgrades/Mods/Warframe/AvatarHealthRegenMaxMod
+      - /Lotus/Upgrades/Mods/DataSpike/Assassin/ExplodeOnExecutionMod
+      - /Lotus/Upgrades/Mods/DataSpike/Assassin/ElementalAmmoOnEximusExecutionMod
+      - /Lotus/Upgrades/Mods/Sets/Alliance/PistolAllianceModA
+      - /Lotus/Upgrades/Mods/Sets/Alliance/PistolAllianceModB
+  - id: arcanes
+    title: Arcanes
+    note: >-
+      Glacier, Excision, Darkshot and Rapport drop on the Perita nodes (rotation C of the
+      endless ones has the best odds) and Catulast sells them for Cleaving Glaive standing.
+      The Hokra Brothers in Tau Steel Path missions drop Barricade, Investment,
+      Thermodynamic, Magus Phase and Secondary Targe (20% each). Transposition, Melee
+      Scourge, Secondary Dauntless and Shotgun Chipflip come from Steel Path Fornax bounties
+      or Helamek for 5,000 Fornax Alliance standing.
+    items:
+      - /Lotus/Upgrades/CosmeticEnhancers/Offensive/OnColdVulnerabilityAndDamage
+      - /Lotus/Upgrades/CosmeticEnhancers/Offensive/HealthRegenOnAbilitySlash
+      - /Lotus/Upgrades/CosmeticEnhancers/Offensive/DamageOGWhileInvisIncreaseCrit
+      - /Lotus/Upgrades/CosmeticEnhancers/Offensive/CompanionDamageOnAbilityBlast
+      - /Lotus/Upgrades/CosmeticEnhancers/Defensive/DamageReductionWhileExalted
+      - /Lotus/Upgrades/CosmeticEnhancers/Utility/EnergyPickupIncreaseMaxEnergy
+      - /Lotus/Upgrades/CosmeticEnhancers/Offensive/PickupOrbDmgBuff
+      - /Lotus/Upgrades/CosmeticEnhancers/Utility/ConvertHealthIntoEnergy
+      - /Lotus/Upgrades/CosmeticEnhancers/OperatorArmour/VoidSlingDamageImpact
+      - /Lotus/Upgrades/CosmeticEnhancers/Offensive/RandomProcsOnCombo
+      - /Lotus/Upgrades/CosmeticEnhancers/Offensive/ConsumeOGtoIncreaseDamage
+      - /Lotus/Upgrades/CosmeticEnhancers/Defensive/ShieldBreakWeakpointKills
+      - /Lotus/Upgrades/CosmeticEnhancers/Offensive/ShotgunCrossBuff
+  - id: augments
+    title: Augments added in Update 45
+    note: >-
+      Sold by the Relay syndicates for 25,000 standing at their top rank. Each is offered by
+      two syndicates, so a negative standing with one does not lock it.
+    items:
+      - /Lotus/Powersuits/Choir/ChoirEruptAugmentCard
+      - /Lotus/Powersuits/Dagath/DagathHorseAugmentCard
+      - /Lotus/Powersuits/Runner/RunnerRedlineAugmentCard
+      - /Lotus/Powersuits/Sandman/SandmanPassiveAugmentCard
+  - id: primes
+    title: Primes released with Tau
+    note: >-
+      Kullervo Prime Access. Parts come from relics; the relic drop sources are on each part.
+      45.0.2 moved the Vitrica Prime Handle from Meso V20 to Meso V21; V20 relics you already
+      hold keep it. Lavos Prime, Cedo Prime and Dual Zoren Prime went into the Prime Vault.
+    items:
+      - /Lotus/Powersuits/PaxDuviricus/KullervoPrime
+      - /Lotus/Weapons/Tenno/LongGuns/PrimeRauta/PrimeRauta
+      - /Lotus/Weapons/Tenno/Melee/Swords/PrimeVitrica/PrimeVitrica
+
+# The two Tau syndicates, as the wiki and the in-game syndicate screen count them:
+# `standing` is what the rank before must fill to rank up into this one, `max` what this
+# rank holds, `credits` the rank-up credit cost. The profile keeps a running total instead
+# (rank 2 starts at 5,000 + 22,000 = 27,000); guide/tau.py converts. Sacrifice items are
+# uniqueNames (or a list of uniqueNames that share one name) with counts.
+syndicates:
+  - tag: TauFornaxSyndicate
+    name: Fornax Alliance
+    daily_key: Taufornax  # DailyAffiliationTaufornax in the profile
+    where: Fornax
+    earn: >-
+      Fornax bounties, and Fornax Alliance Portau Cards turned in to Garvon in Lastbloom
+      Lounge. Garvon also sells each card for 5,000 Chips once per store rotation.
+    standing_items:
+      - {item: /Lotus/Types/Gameplay/TauFornax/Resources/TauFornaxDogTagJoker, standing: 500}
+      - {item: /Lotus/Types/Gameplay/TauFornax/Resources/TauFornaxDogTagJack, standing: 1000}
+      - {item: /Lotus/Types/Gameplay/TauFornax/Resources/TauFornaxDogTagQueen, standing: 1500}
+      - {item: /Lotus/Types/Gameplay/TauFornax/Resources/TauFornaxDogTagKing, standing: 2000}
+      - {item: /Lotus/Types/Gameplay/TauFornax/Resources/TauFornaxDogTagAce, standing: 3000}
+    ranks:
+      - rank: 0
+        title: Neutral
+        max: 5000
+      - rank: 1
+        title: Curiosity
+        standing: 5000
+        max: 22000
+        credits: 10000
+        sacrifice:
+          - {item: /Lotus/Types/Gameplay/TauFornax/Resources/TauFornaxDogTagJoker, count: 1}
+          - {item: /Lotus/Types/Gameplay/TauFornax/Resources/TauFornaxResourceSentientVitalizer, count: 300}
+          - {item: /Lotus/Types/Gameplay/TauFornax/Resources/TauFornaxResourceChips, count: 10000}
+      - rank: 2
+        title: Feature
+        standing: 22000
+        max: 44000
+        credits: 25000
+        sacrifice:
+          - {item: /Lotus/Types/Gameplay/TauFornax/Resources/TauFornaxDogTagJack, count: 2}
+          - {item: /Lotus/Types/Gameplay/TauFornax/Resources/TauFornaxResourceLastbloomSignet, count: 40}
+          - {item: /Lotus/Types/Gameplay/TauFornax/Resources/TauFornaxResourceChips, count: 20000}
+      - rank: 3
+        title: Headliner
+        standing: 44000
+        max: 70000
+        credits: 50000
+        unlocks: The Fornax Informer mystery minigame.
+        sacrifice:
+          - {item: /Lotus/Types/Gameplay/TauFornax/Resources/TauFornaxDogTagQueen, count: 3}
+          - {item: /Lotus/Types/Gameplay/TauFornax/Resources/TauFornaxResourceHydraulysticFluid, count: 60}
+          - {item: /Lotus/Types/Gameplay/TauFornax/Resources/TauFornaxResourceChips, count: 30000}
+      - rank: 4
+        title: Celebrity
+        standing: 70000
+        max: 99000
+        credits: 100000
+        sacrifice:
+          - {item: /Lotus/Types/Gameplay/TauFornax/Resources/TauFornaxDogTagKing, count: 4}
+          - {item: /Lotus/Types/Gameplay/TauFornax/Resources/TauFornaxResourceUniversalAmniotika, count: 80}
+          - {item: /Lotus/Types/Gameplay/TauFornax/Resources/TauFornaxResourceChips, count: 40000}
+      - rank: 5
+        title: Blockbuster
+        standing: 99000
+        max: 132000
+        credits: 200000
+        unlocks: The Natahgasa node on the star chart.
+        sacrifice:
+          - {item: /Lotus/Types/Gameplay/TauFornax/Resources/TauFornaxDogTagAce, count: 5}
+          - {item: /Lotus/Types/Gameplay/TauFornax/Resources/TauFornaxResourceChimericDistillate, count: 100}
+          - {item: /Lotus/Types/Gameplay/TauFornax/Resources/TauFornaxResourceHiveDrownedCore, count: 1000}
+          - {item: /Lotus/Types/Gameplay/TauFornax/Resources/TauFornaxResourceChips, count: 50000}
+
+  - tag: HighMoonSyndicate
+    name: Cleaving Glaive
+    daily_key: Glaive  # DailyAffiliationGlaive in the profile
+    where: Perita
+    earn: >-
+      Rare Specimens (the Cleaving Glaive medallions) found on Perita, turned in at the
+      World-Seeder Oasis. They can be turned in from Neutral rank.
+    standing_items:
+      - {item: [/Lotus/Types/Gameplay/TauHighMoon/Pickups/HMSyndicateMedallionA, /Lotus/Types/Gameplay/TauHighMoon/Pickups/HMSyndicateMedallionBase], standing: 500}
+      - {item: /Lotus/Types/Gameplay/TauHighMoon/Pickups/HMSyndicateMedallionB, standing: 1000}
+      - {item: /Lotus/Types/Gameplay/TauHighMoon/Pickups/HMSyndicateMedallionC, standing: 2000}
+      - {item: /Lotus/Types/Gameplay/TauHighMoon/Pickups/HMSyndicateMedallionD, standing: 2500}
+      - {item: /Lotus/Types/Gameplay/TauHighMoon/Pickups/HMSyndicateMedallionE, standing: 2500}
+      - {item: /Lotus/Types/Gameplay/TauHighMoon/Pickups/HMSyndicateMedallionF, standing: 5000}
+    ranks:
+      - rank: 0
+        title: Neutral
+        max: 5000
+      - rank: 1
+        title: Ancient Foe
+        standing: 5000
+        max: 22000
+        credits: 10000
+        sacrifice:
+          - {item: [/Lotus/Types/Gameplay/TauHighMoon/Pickups/HMSyndicateMedallionA, /Lotus/Types/Gameplay/TauHighMoon/Pickups/HMSyndicateMedallionBase], count: 1}
+          - {item: /Lotus/Types/Gameplay/TauHighMoon/Pickups/HMSyndicateMedallionB, count: 1}
+      - rank: 2
+        title: Distrusted
+        standing: 22000
+        max: 44000
+        credits: 25000
+        sacrifice:
+          - {item: /Lotus/Types/Gameplay/TauHighMoon/Pickups/HMSyndicateMedallionC, count: 1}
+          - {item: /Lotus/Types/Gameplay/TauPerita/Resources/TauPeritaResourceUncommon, count: 20}
+      - rank: 3
+        title: Tolerated
+        standing: 44000
+        max: 70000
+        credits: 50000
+        sacrifice:
+          - {item: /Lotus/Types/Gameplay/TauHighMoon/Pickups/HMSyndicateMedallionB, count: 2}
+          - {item: /Lotus/Types/Gameplay/TauHighMoon/Pickups/HMSyndicateMedallionC, count: 1}
+          - {item: /Lotus/Types/Gameplay/TauHighMoon/Pickups/HMSyndicateMedallionD, count: 1}
+      - rank: 4
+        title: Sump-Killer
+        standing: 70000
+        max: 99000
+        credits: 100000
+        sacrifice:
+          - {item: /Lotus/Types/Gameplay/TauHighMoon/Pickups/HMSyndicateMedallionD, count: 2}
+          - {item: /Lotus/Types/Gameplay/TauHighMoon/Pickups/HMSyndicateMedallionE, count: 2}
+          - {item: /Lotus/Types/Gameplay/TauHighMoon/Pickups/HMSyndicateMedallionF, count: 1}
+          - {item: /Lotus/Types/Gameplay/TauPerita/Resources/TauPeritaResourceUncommon, count: 50}
+      - rank: 5
+        title: Glaive-Friend
+        standing: 99000
+        max: 132000
+        credits: 200000
+        sacrifice:
+          - {item: [/Lotus/Types/Gameplay/TauHighMoon/Pickups/HMSyndicateMedallionA, /Lotus/Types/Gameplay/TauHighMoon/Pickups/HMSyndicateMedallionBase], count: 1}
+          - {item: /Lotus/Types/Gameplay/TauHighMoon/Pickups/HMSyndicateMedallionB, count: 1}
+          - {item: /Lotus/Types/Gameplay/TauHighMoon/Pickups/HMSyndicateMedallionC, count: 1}
+          - {item: /Lotus/Types/Gameplay/TauHighMoon/Pickups/HMSyndicateMedallionD, count: 1}
+          - {item: /Lotus/Types/Gameplay/TauHighMoon/Pickups/HMSyndicateMedallionE, count: 1}
+          - {item: /Lotus/Types/Gameplay/TauHighMoon/Pickups/HMSyndicateMedallionF, count: 1}
+          - {item: /Lotus/Types/Gameplay/TauPerita/Resources/TauPeritaResourceUncommon, count: 75}
+
+# Every Fornax reward table pays Chips: they show in the activity pools but do not rank them.
+score_ignore:
+  - /Lotus/Types/Gameplay/TauFornax/Resources/TauFornaxResourceChips
+
+# Where an enemy family fights, by the prefix its drop-table name starts with.
+enemy_notes:
+  "Hokra-": Steel Path only; they hunt you in Fornax and Perita missions. A kill also gives 2 Steel Essence.
+  "Sump ": Perita
+  "Drowner ": Fornax missions and bounties
+  "Ancient Thumper": Garnet (Perita) Assassination boss
+
+# DE's drop tables name each Fornax hub's bounties by an internal word.
+bounty_hubs:
+  Casino: Lastbloom Lounge
+  Docks: Manifold 90-BF
+  Junkyard: Elder Rustgarden
+
+# The game data names three Perita modes by their base type; the game shows these names.
+mission_aliases:
+  "Ooid (Perita)": Sandstorm Survival
+  "Coral (Perita)": Harvest
+  "Silica (Perita)": Engineer Defense
+
+# What to do, in order. `source` is official (DE's patch notes or drop tables) or community
+# (third-party guides; their numbers are not confirmed by DE).
+advice:
+  - title: Fornax Alliance standing
+    source: official
+    text: >-
+      Run the highest-level Fornax bounty you can clear: standing rises with enemy level, and
+      the Steel Path tier gives more, plus 1 Steel Essence and one of Arcane Transposition,
+      Melee Scourge, Secondary Dauntless or Shotgun Chipflip. Turn Portau Cards in to Garvon in
+      Lastbloom Lounge (Ace 3,000, King 2,000, Queen 1,500, Jack 1,000, Joker 500), but keep
+      the ones your next rank-up asks for. Each hub (Lastbloom Lounge, Manifold 90-BF, Elder
+      Rustgarden) has its own bounties.
+  - title: Fornax bounty tiers
+    source: community
+    text: >-
+      Third-party guides put a full bounty at about 4,000 / 6,000 / 8,000 / 12,000 standing for
+      the 55-60 / 65-70 / 75-80 / 85-90 tiers, and call Racket bounties the easiest. DE has not
+      confirmed these numbers.
+  - title: Cleaving Glaive standing
+    source: official
+    text: >-
+      Standing comes only from Rare Specimens turned in at the World-Seeder Oasis (from rank 0).
+      Garnet Assassination (the Ancient Thumper) guarantees one; since 45.0.2 the Steel Path
+      Thumper also guarantees a Vespidae Lashalus (5,000) and 10 Distilled Lashali. In Ooid
+      Sandstorm Survival, Lashali Detritus deposits draw Sump Elites that carry specimens.
+      Keep the specimens your next rank-up asks for.
+  - title: Caustic mods
+    source: official
+    text: >-
+      Sump Captor, Sump Grenadier and Sump Cataphract on Perita drop all seven: a 3% mod roll,
+      then 14.29% for each mod, so about 0.43% per kill for a given one. Silica (Engineer
+      Defense) sends Captors at the Engineer. One guide says Caustic Ruinate does not drop from
+      Captors (not confirmed). They trade on warframe.market, which is often faster.
+      45.0.2 renamed them (Caustic Trigger is now Caustic Induction, and so on).
+  - title: Sensate and weak point mods
+    source: official
+    text: >-
+      Fornax Drowners drop them at a 3% mod roll times a few percent each: about 0.13% per
+      kill for a Sensate mod and lower for the weak point mods. Buy the tradeable ones on
+      warframe.market instead of farming each.
+  - title: Hokra Brothers arcanes
+    source: official
+    text: >-
+      On the Steel Path the Hokra Brothers replace the Acolytes in Tau and hunt you in Fornax
+      and Perita missions. Each kill gives 2 Steel Essence and one roll at Arcane Barricade,
+      Arcane Investment, Arcane Thermodynamic, Magus Phase or Secondary Targe (20% each).
+      Only the Origin System Steel Path needs to be unlocked.
+  - title: Brysko
+    source: official
+    text: >-
+      The main blueprint is a Tau quest reward. Each hub's bounties drop one part blueprint at
+      about 13% (Neuroptics: Lastbloom Lounge, Systems: Manifold 90-BF, Chassis: Elder
+      Rustgarden), or buy each for 20,000 standing from Takkatamma at rank 2. Chassis and
+      Systems each take 80 Distilled Lashali from Perita to build.
+  - title: Weekly Aya from Catulast
+    source: official
+    text: >-
+      Catulast sells 5, 10 and 15 Aya bundles each week for 75, 150 and 225 Distilled Lashali:
+      30 Aya for 450 Lashali. Assassination on Perita guarantees 5 Lashali (10 on Steel Path).
+  - title: Daily Fornax Informer
+    source: official
+    text: >-
+      At Fornax Alliance rank 3 the Fornax Informer opens: one mystery per hub. Collect every
+      clue before you accuse; a wrong accusation locks you out until the daily reset (00:00 UTC).
+  - title: Fornax Ante
+    source: official
+    text: >-
+      Each hub has five Ante challenges; each unlocks a choice of two upgrades for Fornax
+      missions and bounties, and all five open a sixth (Bloody Rend, Marrow Contagion, Big Bind).
+
+# Offers the game data does not list yet. `item` is what the vendor sells (a blueprint's
+# uniqueName for blueprints). Costs the wiki did not list on 2026-12-12 are left out.
+vendors:
+  - {item: /Lotus/Types/Recipes/WarframeRecipes/Brysko/BryskoBlueprint, vendor: Takkatamma (Lastbloom Lounge), cost: "50,000 Fornax Alliance standing", rank_label: rank 4 Celebrity}
+  - {item: /Lotus/Types/Recipes/WarframeRecipes/Brysko/BryskoChassisBlueprint, vendor: Takkatamma (Lastbloom Lounge), cost: "20,000 Fornax Alliance standing", rank_label: rank 2 Feature}
+  - {item: /Lotus/Types/Recipes/WarframeRecipes/Brysko/BryskoHelmetBlueprint, vendor: Takkatamma (Lastbloom Lounge), cost: "20,000 Fornax Alliance standing", rank_label: rank 2 Feature}
+  - {item: /Lotus/Types/Recipes/WarframeRecipes/Brysko/BryskoSystemsBlueprint, vendor: Takkatamma (Lastbloom Lounge), cost: "20,000 Fornax Alliance standing", rank_label: rank 2 Feature}
+  - {item: /Lotus/Types/Recipes/WarframeRecipes/Brysko/BryskoBlueprint, vendor: Tau quest, cost: reward for finishing it}
+  - {item: /Lotus/Types/Recipes/Weapons/SentBryskoShotgunBlueprint, vendor: Vyathan (Manifold 90-BF), cost: Fornax Alliance standing}
+  - {item: /Lotus/Types/Recipes/Weapons/WeaponParts/SentBryskoShotgunBarrelBlueprint, vendor: Vyathan (Manifold 90-BF), cost: Fornax Alliance standing}
+  - {item: /Lotus/Types/Recipes/Weapons/WeaponParts/SentBryskoShotgunReceiverBlueprint, vendor: Vyathan (Manifold 90-BF), cost: Fornax Alliance standing}
+  - {item: /Lotus/Types/Recipes/Weapons/WeaponParts/SentBryskoShotgunStockBlueprint, vendor: Vyathan (Manifold 90-BF), cost: Fornax Alliance standing}
+  - {item: /Lotus/Types/Recipes/Weapons/SentEntTonfaBlueprint, vendor: Vyathan (Manifold 90-BF), cost: Fornax Alliance standing}
+  - {item: /Lotus/Types/Recipes/Weapons/WeaponParts/SentEntTonfaBladeBlueprint, vendor: Vyathan (Manifold 90-BF), cost: Fornax Alliance standing}
+  - {item: /Lotus/Types/Recipes/Weapons/WeaponParts/SentEntTonfaHandleBlueprint, vendor: Vyathan (Manifold 90-BF), cost: Fornax Alliance standing}
+  - {item: /Lotus/Types/Recipes/Weapons/SentEntBryskoFistBlueprint, vendor: Vyathan (Manifold 90-BF), cost: Fornax Alliance standing}
+  - {item: /Lotus/Types/Recipes/Weapons/WeaponParts/SentEntBryskoFistLeftGauntletBlueprint, vendor: Vyathan (Manifold 90-BF), cost: Fornax Alliance standing}
+  - {item: /Lotus/Types/Recipes/Weapons/WeaponParts/SentEntBryskoFistRightGauntletBlueprint, vendor: Vyathan (Manifold 90-BF), cost: Fornax Alliance standing}
+  - {item: /Lotus/Upgrades/CosmeticEnhancers/Utility/ConvertHealthIntoEnergy, vendor: Helamek (Elder Rustgarden), cost: "5,000 Fornax Alliance standing"}
+  - {item: /Lotus/Upgrades/CosmeticEnhancers/Offensive/RandomProcsOnCombo, vendor: Helamek (Elder Rustgarden), cost: "5,000 Fornax Alliance standing"}
+  - {item: /Lotus/Upgrades/CosmeticEnhancers/Offensive/ConsumeOGtoIncreaseDamage, vendor: Helamek (Elder Rustgarden), cost: "5,000 Fornax Alliance standing"}
+  - {item: /Lotus/Upgrades/CosmeticEnhancers/Offensive/ShotgunCrossBuff, vendor: Helamek (Elder Rustgarden), cost: "5,000 Fornax Alliance standing"}
+  - {item: /Lotus/Upgrades/CosmeticEnhancers/Utility/ConvertHealthIntoEnergy, vendor: Steel Path Fornax bounties, cost: bounty reward}
+  - {item: /Lotus/Upgrades/CosmeticEnhancers/Offensive/RandomProcsOnCombo, vendor: Steel Path Fornax bounties, cost: bounty reward}
+  - {item: /Lotus/Upgrades/CosmeticEnhancers/Offensive/ConsumeOGtoIncreaseDamage, vendor: Steel Path Fornax bounties, cost: bounty reward}
+  - {item: /Lotus/Upgrades/CosmeticEnhancers/Offensive/ShotgunCrossBuff, vendor: Steel Path Fornax bounties, cost: bounty reward}
+  - {item: /Lotus/Upgrades/CosmeticEnhancers/Offensive/OnColdVulnerabilityAndDamage, vendor: Catulast (World-Seeder Oasis), cost: "7,500 Cleaving Glaive standing", rank_label: rank 5 Glaive-Friend}
+  - {item: /Lotus/Upgrades/CosmeticEnhancers/Offensive/HealthRegenOnAbilitySlash, vendor: Catulast (World-Seeder Oasis), cost: "7,500 Cleaving Glaive standing", rank_label: rank 5 Glaive-Friend}
+  - {item: /Lotus/Upgrades/CosmeticEnhancers/Offensive/CompanionDamageOnAbilityBlast, vendor: Catulast (World-Seeder Oasis), cost: "7,500 Cleaving Glaive standing", rank_label: rank 5 Glaive-Friend}
+  - {item: /Lotus/Upgrades/CosmeticEnhancers/Offensive/DamageOGWhileInvisIncreaseCrit, vendor: Catulast (World-Seeder Oasis), cost: "5,500 Cleaving Glaive standing", rank_label: rank 4 Sump-Killer}
+  - {item: /Lotus/Upgrades/Mods/Sets/Alliance/PistolAllianceModA, vendor: Jade Shadows Constellations quest, cost: reward for finishing it}
+  - {item: /Lotus/Upgrades/Mods/Sets/Alliance/PistolAllianceModB, vendor: Jade Shadows Constellations quest, cost: reward for finishing it}
+  - {item: /Lotus/Powersuits/Choir/ChoirEruptAugmentCard, vendor: Arbiters of Hexis or Red Veil, cost: "25,000 standing", rank_label: top rank}
+  - {item: /Lotus/Powersuits/Dagath/DagathHorseAugmentCard, vendor: The Perrin Sequence or Red Veil, cost: "25,000 standing", rank_label: top rank}
+  - {item: /Lotus/Powersuits/Runner/RunnerRedlineAugmentCard, vendor: Arbiters of Hexis or The Perrin Sequence, cost: "25,000 standing", rank_label: top rank}
+  - {item: /Lotus/Powersuits/Sandman/SandmanPassiveAugmentCard, vendor: Arbiters of Hexis or The Perrin Sequence, cost: "25,000 standing", rank_label: top rank}

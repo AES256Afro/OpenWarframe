@@ -14,6 +14,9 @@ function counts(){
   c.sell=inv?(DATA.sell||[]).filter(function(r){return r.spare}).length:'-';
   c.mods=inv?(DATA.mods||[]).length:'-';
   c.locked=DATA.items.filter(function(r){return r.access!=="Available"&&r.access!=="Leveled before"}).length;
+  var tau=DATA.tau||{}, wins=DATA.wins||{};
+  c.tau=tau.available?(tau.items||[]).filter(function(r){return r.need}).length+' to get':'';
+  c.wins=wins.available?(wins.wins||[]).filter(function(w){return !w.done}).length:'';
   return c;
 }
 function renderTabs(){

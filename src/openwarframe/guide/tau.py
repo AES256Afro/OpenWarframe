@@ -304,6 +304,12 @@ def build_syndicates(
                         "have": held,
                         "short": None if held is None else max(0, s["count"] - held),
                         "where": _best(_dedupe_sources(codex.sources_for(ids[0]))),
+                        # a sure source next to the drop chance (Garvon sells each card)
+                        "buy": [
+                            f"{v['where']}: {v['detail']}"
+                            for uid in ids
+                            for v in _vendor_rows(kb, uid, codex)
+                        ],
                     }
                 )
             short = max(0, floor + width - standing)
@@ -329,6 +335,27 @@ def build_syndicates(
                     {"name": codex.name_of(ids[0]), "count": n, "standing": n * int(t["standing"])}
                 )
         left = (daily_left or {}).get(syn.get("daily_key", ""))
+        tonight = dict(syn.get("tonight") or {})
+        shop = tonight.pop("shop", None)
+        if shop and inventory is not None:
+            # spare = held beyond what every rank above this one asks for
+            cur_ids = set(_ids(shop["currency"]))
+            kept = sum(
+                int(s["count"])
+                for r in syn.get("ranks", [])
+                if r["rank"] > rank
+                for s in r.get("sacrifice", [])
+                if cur_ids & set(_ids(s["item"]))
+            )
+            held_cur = _held(shop["currency"], inventory) or 0
+            shop = {
+                **shop,
+                "currency": codex.name_of(_ids(shop["currency"])[0]),
+                "held": held_cur,
+                "spare": max(0, held_cur - kept),
+            }
+        else:
+            shop = None
         plan = (
             turn_in_plan(syn, rank, standing, floor, inventory, codex, left, ranks)
             if inventory is not None
@@ -342,6 +369,8 @@ def build_syndicates(
                 "in_hand": in_hand,
                 "in_hand_total": sum(x["standing"] for x in in_hand),
                 "plan": plan,
+                "tonight": tonight,
+                "shop": shop,
                 "standing_items": [
                     {"name": codex.name_of(_ids(t["item"])[0]), "standing": t["standing"]}
                     for t in syn.get("standing_items", [])

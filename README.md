@@ -120,6 +120,13 @@ to go and how much mastery it gives.
 
 ### Tau
 
+**Tonight on Tau**, at the top, is a goal picker: Best mix, Max Fornax Alliance, Max Cleaving
+Glaive, New gear and Mastery. Each goal is a numbered list of what to do now, built from your
+profile and inventory: what to turn in and where, which bounty level to run (the one that also
+drops a card your next rank-up is short of), the missions and kills that pay the most standing
+in specimens, and where to buy what drops too rarely to farm. Once a syndicate's daily limit is
+reached, its goal switches to farming cards or specimens to turn in the next day.
+
 A planner for the Update 45 loot. **Fornax Alliance** and **Cleaving Glaive** show your rank,
 how much standing the next rank needs and how many days that is at your daily limit, the
 sacrifice items you hold and where to get the rest, and the turn-in items you carry. **Do now**

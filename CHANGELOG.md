@@ -3,6 +3,23 @@
 What changed in each release, newest first. Releases are on
 [GitHub](https://github.com/AES256Afro/OpenWarframe/releases).
 
+## Unreleased
+
+- **Tonight on Tau: a goal guide at the top of the Tau page.** Pick a goal (Best mix, Max
+  Fornax Alliance, Max Cleaving Glaive, New gear, Mastery) and get numbered steps for tonight:
+  turn-ins and where to make them, the bounty level to run (the one that also drops what the
+  next rank-up is short of, with third-party standing estimates marked as such), the runs and
+  kills worth the most standing in specimens, uncleared Tau nodes, and where to buy what drops
+  too rarely to farm. Chips show today's standing left per syndicate and when the limits reset.
+  Once a limit is reached, that goal switches to farming cards or specimens for the next day.
+  Built by `guide/tau_goals.py` from the planner's output and a `tonight` block per syndicate
+  in `kb/tau/tau.yaml`.
+
+- **Rank-up cards show where to buy them.** When a Fornax rank-up asks for Portau Cards you
+  don't have, the Tau page now adds "Or buy from Garvon (Lastbloom Lounge): 5,000 Chips, one
+  per store rotation" under the bounty that drops them. The offers are in the `vendors` list
+  of `kb/tau/tau.yaml`, so any kb vendor for a sacrifice item shows the same way.
+
 ## 0.30.2
 
 - **Tau turn-in advice respects the rank cap and later sacrifices.** The Tau page and the Easy

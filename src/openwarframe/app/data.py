@@ -396,6 +396,7 @@ def build_guides(
     fault in either leaves its page saying so instead of taking the whole app down."""
     from ..guide.easy_wins import build_wins
     from ..guide.tau import build_tau
+    from ..guide.tau_goals import build_goals
 
     try:
         from ..guide.kb import kb_dir
@@ -408,6 +409,12 @@ def build_guides(
     except Exception as exc:  # noqa: BLE001 - shown on the page
         log.exception("Tau planner failed")
         tau = {"available": False, "error": f"The Tau planner failed: {exc}"}
+    try:
+        if tau.get("available"):
+            tau["goals"] = build_goals(tau, report, steel_path_unlocked)
+    except Exception:  # noqa: BLE001 - the rest of the Tau page still works
+        log.exception("Tau goal guide failed")
+        tau["goals"] = {"error": "The goal guide failed; the rest of this page is unaffected."}
     try:
         wins = build_wins(
             report,

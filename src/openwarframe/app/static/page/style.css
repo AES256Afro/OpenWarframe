@@ -255,4 +255,16 @@ th.tipoff .tiptext{display:none}
 .focus>h2{margin:4px 0 -6px; font:700 17px var(--body)}
 .wins{display:grid; grid-template-columns:repeat(auto-fill,minmax(320px,1fr)); gap:12px; align-items:start}
 .tau-list{margin:0; padding-left:1.1em; display:grid; gap:4px; font-size:13px}
+.tg{border-color:var(--cyan)}
+.tg-status{display:flex; flex-wrap:wrap; gap:6px}
+.tg-chip{border:1px solid var(--line); border-radius:999px; padding:3px 10px; font-size:12.5px; background:var(--panel2)}
+.tg-chip.full{border-color:var(--warn); color:var(--warn); background:var(--warn-soft)}
+.tg-goals{flex-wrap:wrap; justify-self:start}
+.tg-sum{margin:0; font-size:14px}
+.tg-steps{list-style:none; counter-reset:tg; margin:0; padding:0; display:grid; gap:12px}
+.tg-steps>li{counter-increment:tg; position:relative; padding-left:36px; min-height:26px}
+.tg-steps>li::before{content:counter(tg); position:absolute; left:0; top:0; width:26px; height:26px; border-radius:50%; background:var(--cyan-soft); color:var(--cyan); font:700 13px var(--body); display:grid; place-items:center}
+.tg-do{font:600 14.5px var(--body)}
+.tg-steps .muted{font-size:13px}
+.tg-steps ul{margin:4px 0 0; padding-left:1.1em; display:grid; gap:3px; font-size:13px}
 .box details summary{cursor:pointer; color:var(--muted); font-size:13px}

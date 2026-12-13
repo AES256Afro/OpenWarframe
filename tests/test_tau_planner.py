@@ -188,7 +188,11 @@ def test_syndicate_standing_is_a_running_total(tmp_path: Path):
     assert (s["in_rank"], s["rank_width"], s["daily_left"], s["daily_cap"]) == (0, 22000, 28000, 28000)
     n = s["next"]
     assert (n["rank"], n["standing_short"], n["days"], n["ready"]) == (2, 22000, 1, False)
-    assert n["sacrifice"][0]["short"] == 2
+    assert n["sacrifice"][0]["short"] == 2 and n["sacrifice"][0]["buy"] == []
+    # a kb vendor for a sacrifice item is offered next to the drop
+    sold = {**KB, "vendors": [{"item": CELL, "vendor": "Garvon (Lastbloom Lounge)", "cost": "5,000 Chips"}]}
+    [s] = tau_mod.build_syndicates(_report(cx, 5000, 1), _inv(), cx, sold)
+    assert s["next"]["sacrifice"][0]["buy"] == ["Garvon (Lastbloom Lounge): 5,000 Chips"]
     # standing full and the sacrifice held: ready, and the cards in hand are counted
     [s] = tau_mod.build_syndicates(_report(cx, 27000, 1), _inv(**{CELL: 3}), cx, KB)
     assert s["next"]["ready"] and s["next"]["standing_short"] == 0
@@ -339,6 +343,9 @@ def test_app_data_carries_both_guides(tmp_path: Path):
     fornax = next(s for s in d["tau"]["syndicates"] if s["tag"] == "TauFornaxSyndicate")
     assert fornax["daily_left"] == 1000
     assert d["wins"]["available"] and d["wins"]["has_inventory"] is False
+    goals = d["tau"]["goals"]
+    assert [g["id"] for g in goals["goals"]][:2] == ["tonight", "TauFornaxSyndicate"]
+    assert goals["status"][0]["left"] == 1000
 
 
 def test_tau_and_wins_pages_are_wired_in():
@@ -347,3 +354,4 @@ def test_tau_and_wins_pages_are_wired_in():
         assert name in page
     assert 'kind:"tau"' in page  # market prices for Tau items
     assert 'VIEW==="tau"' in page and 'VIEW==="wins"' in page
+    assert "function tauGoals(t)" in page and 'id="tau-goals"' in page

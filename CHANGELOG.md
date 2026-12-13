@@ -3,7 +3,7 @@
 What changed in each release, newest first. Releases are on
 [GitHub](https://github.com/AES256Afro/OpenWarframe/releases).
 
-## Unreleased
+## 0.30.0
 
 - **Tau view.** A planner for the Update 45 loot. Fornax Alliance and Cleaving Glaive show your
   rank, the standing the next rank needs (and how many days that is at your daily limit), the

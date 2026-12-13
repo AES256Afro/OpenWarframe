@@ -3,7 +3,7 @@
 What changed in each release, newest first. Releases are on
 [GitHub](https://github.com/AES256Afro/OpenWarframe/releases).
 
-## Unreleased
+## 0.30.2
 
 - **Tau turn-in advice respects the rank cap and later sacrifices.** The Tau page and the Easy
   wins card used to offer every card and specimen you carry, though standing past the rank's

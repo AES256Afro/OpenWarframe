@@ -304,12 +304,14 @@ def _farm_step(tau: dict, syn: dict, after: int | None, steel_path_open: bool) -
         items.append(t["steel_path_note"])
     first = f"Sources of {things} a rank-up still needs come first." if _wanted(sources[0], needs) else ""
     if after == 0:
-        return _step(
-            f"Today's {syn['name']} limit is reached: farm {things} for tomorrow",
-            f"Standing past the limit is lost, but {things} keep until you turn them in. {first}".strip(),
-            items,
-            "limit",
+        cover, enough = _cover(syn, things)
+        do = (
+            f"Today's {syn['name']} limit is reached, and your spare {things} already fill tomorrow's"
+            if enough
+            else f"Today's {syn['name']} limit is reached: farm {things} for tomorrow"
         )
+        keep = f"Standing past the limit is lost, but {things} keep until you turn them in."
+        return _step(do, " ".join(x for x in (keep, cover, first) if x), items, "limit")
     if t.get("standing_from"):
         return _step(
             f"{things.capitalize()} from bounties: turn them in while today's limit has room, keep the rest",
@@ -322,6 +324,27 @@ def _farm_step(tau: dict, syn: dict, after: int | None, steel_path_open: bool) -
         f"{fits}{things} you can't turn in today keep. {first}".strip(),
         items,
     )
+
+
+def _cover(syn: dict, things: str) -> tuple[str, bool]:
+    """How far the spare turn-in items go tomorrow, and whether that already fills the day."""
+    t = syn.get("tomorrow")
+    if not t or not t.get("fits"):
+        return "", False
+    cover, fits = t["cover"], t["fits"]
+    if cover >= fits:
+        return (
+            f"Your spare {things} cover all {_num(fits)} that fits tomorrow; more count for the days after.",
+            True,
+        )
+    text = f"Your spare {things} cover {_num(cover)} of the {_num(fits)} that fits tomorrow: about {_num(fits - cover)} more fills it."
+    nxt = syn.get("next") or {}
+    short = nxt.get("standing_short") or 0
+    if t.get("rank_up"):
+        text += f" That reaches rank {t['rank_up']}."
+    elif short and short < fits:
+        text += f" Rank {nxt['rank']} is {_num(short)} away: about {_num(short - cover)} more for that."
+    return text, False
 
 
 def _shop_step(syn: dict) -> dict | None:

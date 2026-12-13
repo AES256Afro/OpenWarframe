@@ -3,6 +3,15 @@
 What changed in each release, newest first. Releases are on
 [GitHub](https://github.com/AES256Afro/OpenWarframe/releases).
 
+## Unreleased
+
+- **Farm what a rank-up needs first.** In Tonight on Tau, the list of places to farm cards or
+  specimens now puts the sources of items a rank-up is still short of first: the next rank's
+  before later ranks', then by standing. Each such line says which rank needs it. The Fornax bounty
+  level picked to earn standing also looks at later rank-ups once the next one has its cards.
+  Before this, a reached limit listed level 85-90 bounties (Ace Cards, worth the most) ahead of the
+  Queen and King Cards the next rank-ups ask for.
+
 ## 0.31.1
 
 - **Later rank-ups still need.** The Tau planner now works out what the rank-ups after the next

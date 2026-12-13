@@ -255,8 +255,12 @@ def test_fornax_with_room_turns_in_then_picks_the_bounty_that_drops_the_missing_
     # 10,000 left today, 4,000 of it turned in: 6,000 to earn, one level 65-70 bounty by the third-party number
     assert earn["do"] == "Earn the other 6,000 today: run Fornax bounties"
     assert "Pick level 65-70" in earn["detail"] and "about 1 bounty" in earn["items"][0]
-    # cards from bounties, worth the most first: 4 Aces at 16.67% is 2,000 a bounty
-    assert steps[4]["items"][0].startswith(
+    # cards from bounties: the Queens rank 3 is short of first, then by standing (4 Aces at 16.67%)
+    assert steps[4]["detail"] == "Sources of cards a rank-up still needs come first."
+    assert steps[4]["items"][0] == (
+        f"Level 65-70 Fornax bounty (any hub): about 947 standing a bounty (4X {QUEEN} 15.8%). Needed for rank 3"
+    )
+    assert steps[4]["items"][1].startswith(
         "Level 85-90 Fornax bounty (any hub): about 2,000 standing a bounty"
     )
     assert steps[5]["do"] == "Turn spare Chips into standing" and "5,000 Chips" in steps[5]["detail"]
@@ -363,3 +367,45 @@ def test_later_rank_ups_are_listed_and_their_cards_kept(monkeypatch):
     # the mix carries only the reminder about turn-in items
     hold = next(s for s in _goal(goals, "tonight")["steps"] if s["do"].startswith("Keep the Fornax Alliance"))
     assert hold["items"] == ["Fornax Alliance King Card: 4 more for rank 4"]
+
+
+def test_farming_puts_the_cards_rank_ups_are_short_of_first(monkeypatch):
+    _no_nodes(monkeypatch)
+    king = "Fornax Alliance King Card"
+    tau = _tau(_fornax(0, turned=0), _glaive(0))
+    tau["runs"].insert(0, _bounty("75-80", king, 16.67))
+    limit = next(
+        s for s in _goal(tg.build_goals(tau, SimpleNamespace()), "TauFornaxSyndicate")["steps"] if s["flag"]
+    )
+    assert [i.split(":")[0] for i in limit["items"]] == [
+        "Level 65-70 Fornax bounty (any hub)",  # Queens: rank 3
+        "Level 75-80 Fornax bounty (any hub)",  # Kings: rank 4
+        "Level 85-90 Fornax bounty (any hub)",  # Aces: worth the most, nothing short
+    ]
+    assert limit["items"][1].endswith("Needed for rank 4")
+    assert limit["detail"].endswith("Sources of cards a rank-up still needs come first.")
+    # with the Queens in hand, the bounty to earn standing on is the one with the Kings rank 4 needs
+    tau = _tau(_fornax(10000, short=0), _glaive(0))
+    tau["runs"].insert(0, _bounty("75-80", king, 16.67))
+    earn = next(
+        s
+        for s in _goal(tg.build_goals(tau, SimpleNamespace()), "TauFornaxSyndicate")["steps"]
+        if s["do"].startswith("Earn")
+    )
+    assert earn["detail"] == f"Pick level 75-80: 16.7% a bounty for 4X {king}, which rank 4 asks for."
+
+
+def test_source_line_names_only_the_drops_a_rank_up_needs():
+    src = {
+        "pool": {"kind": "Mission"},
+        "label": "Basalt (Perita) Convoy",
+        "rotation": "B",
+        "standing": 906,
+        "top": [{"name": SKITTER, "chance": 7.5}, {"name": MANTIS, "chance": 7.5}],
+    }
+    line = tg._source_line(src, {MANTIS: [4, 5]})
+    assert line.endswith(f"({SKITTER} 7.5%, {MANTIS} 7.5%). {MANTIS}: needed for ranks 4 and 5")
+    assert (
+        tg._source_line(src)
+        == f"Basalt (Perita) Convoy, rotation B: about 906 standing a rotation ({SKITTER} 7.5%, {MANTIS} 7.5%)"
+    )

@@ -9,6 +9,49 @@ function tauStatus(s){
   return '<span class="pill '+cls+'">'+esc(s)+'</span>';
 }
 function tauNum(n){ return n==null?'-':amt(n).toLocaleString(); }
+// ----- Tonight on Tau: a goal picker with steps built by guide/tau_goals.py -----
+var TAU_GOAL=null; try{ TAU_GOAL=localStorage.getItem("owf-tau-goal"); }catch(e){}
+function tauResetTime(){
+  var n=new Date(), r=new Date(Date.UTC(n.getUTCFullYear(),n.getUTCMonth(),n.getUTCDate()+1));
+  return r.toLocaleTimeString([], {hour:"numeric", minute:"2-digit"});
+}
+function tauGoals(t){
+  var G=t.goals||{};
+  if(G.error) return '<div class="box"><p>'+esc(G.error)+'</p></div>';
+  var list=G.goals||[];
+  if(!list.length) return '';
+  var cur=list.find(function(g){return g.id===TAU_GOAL})||list[0];
+  var h='<div class="box tg"><h2>Tonight on Tau <span class="muted">pick a goal; the steps follow your profile and inventory</span></h2>';
+  if((G.status||[]).length){
+    h+='<div class="tg-status">'+G.status.map(function(s){
+      var full=s.after===0;
+      var txt=s.left==null?"today's limit unknown":full?'limit reached today':tauNum(s.after)+' left today'+(s.after!==s.left?' after turn-ins':'');
+      return '<span class="tg-chip'+(full?' full':'')+'"><b>'+esc(s.name)+'</b> rank '+s.rank+(s.title?' '+esc(s.title):'')+' · '+txt+'</span>';
+    }).join('')+'<span class="tg-chip">Limits reset at '+esc(tauResetTime())+'</span></div>';
+  }
+  h+='<div class="seg tg-goals" role="group" aria-label="Goal">'+list.map(function(g){return '<button type="button" data-tgoal="'+esc(g.id)+'" aria-pressed="'+(g===cur)+'">'+esc(g.title)+'</button>'}).join('')+'</div>';
+  if(cur.summary) h+='<p class="tg-sum">'+esc(cur.summary)+'</p>';
+  if(!(cur.steps||[]).length) h+='<p class="muted">Nothing to do for this goal right now.</p>';
+  else h+='<ol class="tg-steps">'+cur.steps.map(function(st){
+    var flag=st.flag==="limit"?' <span class="pill p-warn">limit reached</span>':st.flag==="quick"?' <span class="pill p-owned">quick</span>':'';
+    return '<li><div class="tg-do">'+esc(st.do)+flag+'</div>'+(st.detail?'<div class="muted">'+esc(st.detail)+'</div>':'')
+      +((st.items||[]).length?'<ul>'+st.items.map(function(i){return '<li>'+esc(i)+'</li>'}).join('')+'</ul>':'')+'</li>';
+  }).join('')+'</ol>';
+  return h+'</div>';
+}
+function tauGoalsWire(){
+  var box=$("tau-goals");
+  if(!box) return;
+  box.onclick=function(e){
+    var b=e.target.closest("[data-tgoal]");
+    if(!b) return;
+    TAU_GOAL=b.getAttribute("data-tgoal");
+    try{ localStorage.setItem("owf-tau-goal",TAU_GOAL); }catch(x){}
+    box.innerHTML=tauGoals(DATA.tau||{});
+    var nb=box.querySelector('[data-tgoal="'+TAU_GOAL+'"]');
+    if(nb) nb.focus();
+  };
+}
 function tauSyndicate(s){
   var h='<div class="box"><h2>'+esc(s.name)+' <span class="muted">'+(s.joined?'rank '+s.rank+(s.title?' · '+esc(s.title):''):'not met yet')+'</span></h2>';
   if(s.rank_width){
@@ -83,6 +126,7 @@ function renderTau(){
   if(t.inventory_before_tau) notes.push('<b>Your inventory was read before you played Tau</b>, so Tau items, cards and specimens show as 0. Use Get inventory from game (or load a new inventory file) to count them.');
   else if(!inv) notes.push('Load your inventory to count your Tau mods, arcanes, parts and rank-up items. Without it, only what your profile shows as leveled is known.');
   if(notes.length) h+='<div class="box">'+notes.map(function(n){return '<p>'+n+'</p>'}).join('')+'</div>';
+  h+='<div id="tau-goals">'+tauGoals(t)+'</div>';
   h+='<div class="row2">'+(t.syndicates||[]).map(tauSyndicate).join('')+'</div>';
   if((t.advice||[]).length){
     h+='<div class="box"><h2>How to go about it</h2><ol class="tau-list">'+t.advice.map(function(a){
@@ -105,6 +149,7 @@ function renderTau(){
   if((t.sources||[]).length) h+='<div class="box"><h2>Sources <span class="muted">checked '+esc(t.last_verified||'')+'</span></h2><ul class="tau-list">'+t.sources.map(function(s){return '<li><a href="'+esc(s.url)+'" target="_blank" rel="noopener">'+esc(s.title||s.url)+'</a>'+(s.license?' <span class="muted">'+esc(s.license)+'</span>':'')+'</li>'}).join('')+'</ul><p class="muted">Drop chances come from DE\'s official drop tables. Vendor prices and ranks the game data does not carry come from the wiki and are rechecked by hand.</p></div>';
   $("view").innerHTML=h+'</div>';
   var b=$("tau-prices"); if(b) b.onclick=tauPrices;
+  tauGoalsWire();
   return [];
 }
 function tauPrices(){

@@ -343,6 +343,9 @@ def test_app_data_carries_both_guides(tmp_path: Path):
     fornax = next(s for s in d["tau"]["syndicates"] if s["tag"] == "TauFornaxSyndicate")
     assert fornax["daily_left"] == 1000
     assert d["wins"]["available"] and d["wins"]["has_inventory"] is False
+    goals = d["tau"]["goals"]
+    assert [g["id"] for g in goals["goals"]][:2] == ["tonight", "TauFornaxSyndicate"]
+    assert goals["status"][0]["left"] == 1000
 
 
 def test_tau_and_wins_pages_are_wired_in():
@@ -351,3 +354,4 @@ def test_tau_and_wins_pages_are_wired_in():
         assert name in page
     assert 'kind:"tau"' in page  # market prices for Tau items
     assert 'VIEW==="tau"' in page and 'VIEW==="wins"' in page
+    assert "function tauGoals(t)" in page and 'id="tau-goals"' in page

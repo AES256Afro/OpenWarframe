@@ -161,6 +161,17 @@ syndicates:
     earn: >-
       Fornax bounties, and Fornax Alliance Portau Cards turned in to Garvon in Lastbloom
       Lounge. Garvon also sells each card for 5,000 Chips once per store rotation.
+    # The Tau page's goal guide ("Tonight on Tau") reads this block.
+    tonight:
+      turn_in_at: Garvon in Lastbloom Lounge
+      standing_from: Fornax bounties
+      # third-party guides' standing for a full bounty per level; DE has not confirmed them
+      bounty_standing: {55-60: 4000, 65-70: 6000, 75-80: 8000, 85-90: 12000}
+      shop:
+        vendor: Garvon in Lastbloom Lounge
+        currency: /Lotus/Types/Gameplay/TauFornax/Resources/TauFornaxResourceChips
+        price: 5000
+        limit: one of each card per store rotation
     standing_items:
       - {item: /Lotus/Types/Gameplay/TauFornax/Resources/TauFornaxDogTagJoker, standing: 500}
       - {item: /Lotus/Types/Gameplay/TauFornax/Resources/TauFornaxDogTagJack, standing: 1000}
@@ -227,6 +238,11 @@ syndicates:
     earn: >-
       Rare Specimens (the Cleaving Glaive medallions) found on Perita, turned in at the
       World-Seeder Oasis. They can be turned in from Neutral rank.
+    tonight:
+      turn_in_at: the World-Seeder Oasis on Perita
+      steel_path_note: >-
+        On the Steel Path the Ancient Thumper also guarantees a Vespidae Lashalus (5,000
+        standing) and 10 Distilled Lashali.
     standing_items:
       - {item: [/Lotus/Types/Gameplay/TauHighMoon/Pickups/HMSyndicateMedallionA, /Lotus/Types/Gameplay/TauHighMoon/Pickups/HMSyndicateMedallionBase], standing: 500}
       - {item: /Lotus/Types/Gameplay/TauHighMoon/Pickups/HMSyndicateMedallionB, standing: 1000}

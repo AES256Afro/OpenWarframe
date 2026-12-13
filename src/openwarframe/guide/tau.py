@@ -283,20 +283,39 @@ def turn_in_plan(
     if items:
         steps.append({"kind": "turn_in", "items": items, "standing": total})
     nxt = ranks.get(rank + 1)
-    if nxt and total == room:
-        sacrifice_ok = all(
-            (_held(_ids(s["item"]), inventory) or 0) >= int(s["count"]) for s in nxt.get("sacrifice", [])
-        )
-        credits_ok = (inventory.credits or 0) >= int(nxt.get("credits") or 0)
-        if sacrifice_ok and credits_ok:
-            steps.append({"kind": "rank_up", "rank": nxt["rank"], "title": nxt.get("title")})
-            used = {x["name"]: x["count"] for x in items}
-            left = [{**sp, "count": sp["count"] - used.get(sp["name"], 0)} for sp in spares]
-            more, items2 = _fill([sp for sp in left if sp["count"]], min(width(rank + 1), budget - total))
-            if items2:
-                steps.append({"kind": "turn_in", "items": items2, "standing": more})
+    can_rank_up = bool(nxt) and (
+        all((_held(_ids(s["item"]), inventory) or 0) >= int(s["count"]) for s in nxt.get("sacrifice", []))
+        and (inventory.credits or 0) >= int(nxt.get("credits") or 0)
+    )
+    # the most turn-ins could add today: up to the rank cap, or on into the next rank
+    fits = min(budget, room + (width(rank + 1) if can_rank_up else 0))
+    if nxt and total == room and can_rank_up:
+        steps.append({"kind": "rank_up", "rank": nxt["rank"], "title": nxt.get("title")})
+        used = {x["name"]: x["count"] for x in items}
+        left = [{**sp, "count": sp["count"] - used.get(sp["name"], 0)} for sp in spares]
+        more, items2 = _fill([sp for sp in left if sp["count"]], min(width(rank + 1), budget - total))
+        if items2:
+            steps.append({"kind": "turn_in", "items": items2, "standing": more})
     spare_total = sum(sp["value"] * sp["count"] for sp in spares)
-    return {"steps": steps, "keep": keep, "spare_total": spare_total, "room": room}
+    return {"steps": steps, "keep": keep, "spare_total": spare_total, "room": room, "fits": fits}
+
+
+def tomorrow_cover(
+    syn: dict,
+    rank: int,
+    standing: int,
+    floor: int,
+    inventory: Inventory,
+    codex: Codex,
+    cap: int,
+    ranks: dict[int, dict],
+) -> dict:
+    """How much of the next day's limit the spare turn-in items already cover, by the same
+    plan run with a fresh daily limit: so farming can stop once that is enough."""
+    plan = turn_in_plan(syn, rank, standing, floor, inventory, codex, cap, ranks)
+    cover = sum(st["standing"] for st in plan["steps"] if st["kind"] == "turn_in")
+    up = next((st["rank"] for st in plan["steps"] if st["kind"] == "rank_up"), None)
+    return {"cover": cover, "fits": plan["fits"], "rank_up": up}
 
 
 def build_syndicates(
@@ -404,6 +423,11 @@ def build_syndicates(
             if inventory is not None
             else None
         )
+        tomorrow = (
+            tomorrow_cover(syn, rank, standing, floor, inventory, codex, cap, ranks)
+            if inventory is not None
+            else None
+        )
         out.append(
             {
                 "tag": syn["tag"],
@@ -412,6 +436,7 @@ def build_syndicates(
                 "in_hand": in_hand,
                 "in_hand_total": sum(x["standing"] for x in in_hand),
                 "plan": plan,
+                "tomorrow": tomorrow,
                 "later": later,
                 "tonight": tonight,
                 "shop": shop,

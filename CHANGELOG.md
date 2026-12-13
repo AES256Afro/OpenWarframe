@@ -3,6 +3,15 @@
 What changed in each release, newest first. Releases are on
 [GitHub](https://github.com/AES256Afro/OpenWarframe/releases).
 
+## Unreleased
+
+- **How far your spares go tomorrow.** Once a Tau syndicate's daily limit is reached, the farming step
+  says how much of the next day's turn-ins the spare cards or specimens already cover, and how
+  much more fills the day or reaches the next rank. When they already fill it, the step says so,
+  so farming can stop. The planner runs the same turn-in plan with a fresh daily limit
+  (`tomorrow_cover`); the most that fits goes up to the rank cap, or past it when the next
+  rank's sacrifice and credits are held.
+
 ## 0.31.2
 
 - **Farm what a rank-up needs first.** In Tonight on Tau, the list of places to farm cards or

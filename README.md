@@ -125,7 +125,8 @@ Glaive, New gear and Mastery. Each goal is a numbered list of what to do now, bu
 profile and inventory: what to turn in and where, which bounty level to run (the one that also
 drops a card your next rank-up is short of), the missions and kills that pay the most standing
 in specimens, and where to buy what drops too rarely to farm. Once a syndicate's daily limit is
-reached, its goal switches to farming cards or specimens to turn in the next day. Each
+reached, its goal switches to farming cards or specimens to turn in the next day, and says how
+much of the next day the spares you hold already cover. Each
 syndicate also lists what the rank-ups after the next one still need, so the cards and
 specimens they ask for are not turned in by mistake.
 

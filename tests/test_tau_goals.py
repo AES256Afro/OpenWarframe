@@ -409,3 +409,32 @@ def test_source_line_names_only_the_drops_a_rank_up_needs():
         tg._source_line(src)
         == f"Basalt (Perita) Convoy, rotation B: about 906 standing a rotation ({SKITTER} 7.5%, {MANTIS} 7.5%)"
     )
+
+
+def test_at_the_limit_it_says_how_far_the_spares_go_tomorrow(monkeypatch):
+    _no_nodes(monkeypatch)
+
+    def limit_step(tomorrow: dict) -> dict:
+        fornax = {**_fornax(0, turned=0, short=0), "tomorrow": tomorrow}
+        fornax["next"] = {**fornax["next"], "standing_short": 24500}
+        steps = _goal(tg.build_goals(_tau(fornax, _glaive(0)), SimpleNamespace()), "TauFornaxSyndicate")[
+            "steps"
+        ]
+        return next(s for s in steps if s["flag"] == "limit")
+
+    step = limit_step({"cover": 14500, "fits": 28000, "rank_up": None})
+    assert step["do"] == "Today's Fornax Alliance limit is reached: farm cards for tomorrow"
+    assert (
+        "Your spare cards cover 14,500 of the 28,000 that fits tomorrow: about 13,500 more fills it."
+        " Rank 3 is 24,500 away: about 10,000 more for that." in step["detail"]
+    )
+    step = limit_step({"cover": 26500, "fits": 28000, "rank_up": 3})
+    assert "about 1,500 more fills it. That reaches rank 3." in step["detail"]
+    step = limit_step({"cover": 28000, "fits": 28000, "rank_up": 3})
+    assert (
+        step["do"] == "Today's Fornax Alliance limit is reached, and your spare cards already fill tomorrow's"
+    )
+    assert "cover all 28,000 that fits tomorrow; more count for the days after." in step["detail"]
+    # no inventory, no plan: nothing claimed
+    step = limit_step(None)
+    assert "Your spare" not in step["detail"]

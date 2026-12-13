@@ -261,6 +261,31 @@ def test_turn_ins_stop_at_the_rank_cap_then_rank_up_and_keep_later_sacrifices():
     assert keep["TauFornaxDogTagAce"] == (2, 5, [5])
 
 
+def test_tomorrow_cover_runs_the_plan_with_a_fresh_daily_limit():
+    syn, ranks = _real_syndicate("TauFornaxSyndicate")
+    held = dict(
+        TauFornaxDogTagJoker=3,
+        TauFornaxDogTagJack=4,
+        TauFornaxDogTagQueen=5,
+        TauFornaxDogTagKing=4,
+        TauFornaxResourceHydraulysticFluid=160,
+        TauFornaxResourceChips=436500,
+    )
+    floor = 5000 + 22000
+
+    def cover(aces: int) -> dict:
+        inv = _cards(**held, TauFornaxDogTagAce=aces)
+        return tau_mod.tomorrow_cover(syn, 2, 46500, floor, inv, _Names(), 28000, ranks)
+
+    # spare: 3 Jokers, 4 Jacks, 2 Queens, 2 Aces; rank 3's sacrifice is held, so all 28,000 fits
+    assert cover(7) == {"cover": 14500, "fits": 28000, "rank_up": None}
+    # four more Aces reach rank 3 (24,500 away) and go on into it
+    assert cover(11) == {"cover": 26500, "fits": 28000, "rank_up": 3}
+    # without the sacrifice, only the 24,500 up to the rank cap fits
+    held["TauFornaxResourceHydraulysticFluid"] = 0
+    assert cover(7)["fits"] == 24500
+
+
 def test_no_rank_up_without_the_sacrifice_or_past_the_daily_limit():
     syn, ranks = _real_syndicate("TauFornaxSyndicate")
     inv = _cards(TauFornaxDogTagJoker=3, TauFornaxDogTagJack=9, TauFornaxResourceChips=366500)

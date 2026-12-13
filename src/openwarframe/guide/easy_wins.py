@@ -258,6 +258,14 @@ def tau_wins(tau: dict | None) -> list[dict]:
                     {"name": f"Turn in {x['count']} x {x['name']}", "note": f"{x['standing']:,}"}
                     for x in st["items"]
                 ]
+        keep = [k for k in (s.get("plan") or {}).get("keep", []) if k.get("held")]
+        if keep:
+            w["items"].append(
+                {
+                    "name": "Keep " + ", ".join(f"{min(k['held'], k['need'])} x {k['name']}" for k in keep),
+                    "note": "later rank-ups ask for them",
+                }
+            )
         out.append(w)
     return out
 

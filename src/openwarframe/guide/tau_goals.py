@@ -136,7 +136,56 @@ def _turn_in_step(syn: dict) -> dict | None:
     detail += (
         "; cards and specimens later rank-ups ask for stay in your inventory." if plan.get("keep") else "."
     )
+    keep = [f"{_num(min(k['held'], k['need']))} {k['name']}" for k in plan.get("keep", []) if k.get("held")]
+    if keep:
+        lines.append("Keep " + ", ".join(keep) + ": later rank-ups ask for them")
     return _step(f"Turn in at {where}", detail, lines, "quick")
+
+
+def _and(words: list[str]) -> str:
+    return words[0] if len(words) == 1 else ", ".join(words[:-1]) + " and " + words[-1]
+
+
+def _ranks(ranks: list[int]) -> str:
+    return f"rank {ranks[0]}" if len(ranks) == 1 else "ranks " + _and([str(r) for r in ranks])
+
+
+def _later_step(syn: dict) -> dict | None:
+    """What the rank-ups after the next one still need, so it gets collected (and kept)."""
+    later = syn.get("later") or []
+    if not later:
+        return None
+    lines = []
+    for x in later:
+        line = f"{x['name']}: {_num(x['short'])} more for {_ranks(x['ranks'])}"
+        if x.get("where"):
+            line += f". {x['where']}"
+        if x.get("buy"):
+            line += f"; or buy from {x['buy'][0]}"
+        lines.append(line)
+    detail = "No rush: collect them as you go."
+    held_back = _turn_in_names(syn, later)
+    if held_back:
+        detail += f" Hold on to any {_and(held_back)} you pick up: they also count as turn-in items."
+    return _step("Later rank-ups still need", detail, lines)
+
+
+def _turn_in_names(syn: dict, rows: list[dict]) -> list[str]:
+    turn_in = {x["name"] for x in syn.get("standing_items", [])}
+    return [x["name"] for x in rows if x["name"] in turn_in]
+
+
+def _hold_step(syn: dict) -> dict | None:
+    """For the mix: a reminder not to turn in what a later rank-up asks for."""
+    turn_in = {x["name"] for x in syn.get("standing_items", [])}
+    rows = [x for x in syn.get("later") or [] if x["name"] in turn_in]
+    if not rows:
+        return None
+    return _step(
+        f"Keep the {syn['name']} items later rank-ups need",
+        "They count as turn-in items too, so they are easy to hand in by mistake.",
+        [f"{x['name']}: {_num(x['short'])} more for {_ranks(x['ranks'])}" for x in rows],
+    )
 
 
 def _shortfall_steps(syn: dict) -> list[dict]:
@@ -264,6 +313,7 @@ def syndicate_goal(tau: dict, syn: dict, steel_path_open: bool) -> dict:
     steps = [
         _turn_in_step(syn),
         *_shortfall_steps(syn),
+        _later_step(syn),
         _earn_step(tau, syn, after),
         _farm_step(tau, syn, after, steel_path_open),
         _shop_step(syn),
@@ -433,6 +483,7 @@ def tonight_goal(tau: dict, goals: dict[str, dict], steel_path_open: bool) -> di
             steps.append(s)
     for syn in syns:
         steps += [s for s in _shortfall_steps(syn) if any(i.startswith("Or buy") for i in s["items"])]
+    steps += [s for s in (_hold_step(syn) for syn in syns) if s]
     m = goals.get("mastery") or {}
     steps += [s for s in m.get("steps", []) if s.get("flag") == "quick"]
     room = False

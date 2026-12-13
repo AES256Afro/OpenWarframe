@@ -111,7 +111,11 @@ def test_tau_cards_follow_the_planner():
         "available": True,
         "quest_done": True,
         "syndicates": [
-            {"tag": "TauFornaxSyndicate", "name": "Fornax Alliance", "plan": {"steps": [turn_in, up]}},
+            {
+                "tag": "TauFornaxSyndicate",
+                "name": "Fornax Alliance",
+                "plan": {"steps": [turn_in, up], "keep": [{"name": "Ace", "held": 2, "need": 5}]},
+            },
             {"tag": "HighMoonSyndicate", "name": "Cleaving Glaive", "plan": {"steps": []}},
             {"tag": "Other", "name": "Other", "plan": None},
         ],
@@ -119,7 +123,7 @@ def test_tau_cards_follow_the_planner():
     [card] = ew.tau_wins(tau)
     assert card["id"] == "tau_turnin_TauFornaxSyndicate"
     assert card["title"] == "Turn in 4,000 Fornax Alliance standing and rank up to Feature"
-    assert [i["name"] for i in card["items"]] == ["Turn in 4 x Jack", "Rank up to Feature"]
+    assert [i["name"] for i in card["items"]] == ["Turn in 4 x Jack", "Rank up to Feature", "Keep 2 x Ace"]
     tau["syndicates"][0]["plan"]["steps"] = [up]
     assert ew.tau_wins(tau)[0]["title"] == "Rank up Fornax Alliance to Feature"
     assert [w["id"] for w in ew.tau_wins({"available": True, "quest_done": False})] == ["tau_quest"]

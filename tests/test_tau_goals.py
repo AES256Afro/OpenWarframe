@@ -44,6 +44,7 @@ def _fornax(left: int | None, turned: int = 4000, short: int = 2) -> dict:
         "standing_items": [
             {"name": JACK, "standing": 1000},
             {"name": QUEEN, "standing": 1500},
+            {"name": "Fornax Alliance King Card", "standing": 2000},
             {"name": ACE, "standing": 3000},
         ],
         "next": {
@@ -63,7 +64,27 @@ def _fornax(left: int | None, turned: int = 4000, short: int = 2) -> dict:
                 }
             ],
         },
-        "plan": {"steps": steps, "keep": [{"name": QUEEN}]},
+        "plan": {"steps": steps, "keep": [{"name": QUEEN, "held": 1, "need": 3}]},
+        "later": [
+            {
+                "name": "Fornax Alliance King Card",
+                "need": 4,
+                "have": 0,
+                "short": 4,
+                "ranks": [4],
+                "where": "Lastbloom Lounge bounty, level 75-80: Final stage - 16.67%",
+                "buy": ["Garvon (Lastbloom Lounge): 5,000 Chips, one per store rotation"],
+            },
+            {
+                "name": "Universal Amniotika",
+                "need": 80,
+                "have": 0,
+                "short": 80,
+                "ranks": [4],
+                "where": None,
+                "buy": [],
+            },
+        ],
         "tonight": {
             "turn_in_at": "Garvon in Lastbloom Lounge",
             "standing_from": "Fornax bounties",
@@ -223,20 +244,22 @@ def test_fornax_with_room_turns_in_then_picks_the_bounty_that_drops_the_missing_
     _no_nodes(monkeypatch)
     goals = tg.build_goals(_tau(_fornax(10000), _glaive(28000)), SimpleNamespace())
     steps = _goal(goals, "TauFornaxSyndicate")["steps"]
-    assert steps[0]["do"] == "Turn in at Garvon in Lastbloom Lounge" and steps[0]["items"] == [
-        f"Turn in 4 {JACK} (4,000)"
-    ]
+    assert (
+        steps[0]["do"] == "Turn in at Garvon in Lastbloom Lounge"
+        and steps[0]["items"][0] == f"Turn in 4 {JACK} (4,000)"
+    )
     assert steps[1]["do"] == f"Get {QUEEN}: 2 more for rank 3"
     assert any(i.startswith("Or buy from Garvon") for i in steps[1]["items"])
-    earn = steps[2]
+    assert steps[2]["do"] == "Later rank-ups still need"
+    earn = steps[3]
     # 10,000 left today, 4,000 of it turned in: 6,000 to earn, one level 65-70 bounty by the third-party number
     assert earn["do"] == "Earn the other 6,000 today: run Fornax bounties"
     assert "Pick level 65-70" in earn["detail"] and "about 1 bounty" in earn["items"][0]
     # cards from bounties, worth the most first: 4 Aces at 16.67% is 2,000 a bounty
-    assert steps[3]["items"][0].startswith(
+    assert steps[4]["items"][0].startswith(
         "Level 85-90 Fornax bounty (any hub): about 2,000 standing a bounty"
     )
-    assert steps[4]["do"] == "Turn spare Chips into standing" and "5,000 Chips" in steps[4]["detail"]
+    assert steps[5]["do"] == "Turn spare Chips into standing" and "5,000 Chips" in steps[5]["detail"]
     assert goals["status"][0] == {
         "name": "Fornax Alliance",
         "rank": 2,
@@ -271,7 +294,8 @@ def test_unknown_limit_never_claims_it_is_reached(monkeypatch):
     goals = tg.build_goals(_tau(_fornax(None, turned=0, short=0), _glaive(None)), SimpleNamespace())
     for g in goals["goals"]:
         assert all(s["flag"] != "limit" for s in g["steps"])
-    assert _goal(goals, "TauFornaxSyndicate")["steps"][0]["do"] == "Earn standing today: run Fornax bounties"
+    dos = [s["do"] for s in _goal(goals, "TauFornaxSyndicate")["steps"]]
+    assert "Earn standing today: run Fornax bounties" in dos
 
 
 def test_steel_path_note_shows_only_when_the_steel_path_is_open(monkeypatch):
@@ -312,7 +336,8 @@ def test_mastery_lists_nodes_steel_path_and_items(monkeypatch):
     assert m["steps"][3]["items"] == ["Rauta Prime: parts from relics (see New gear)"]
     # the quick node step leads the mix after the turn-ins
     tonight = [s["do"] for s in _goal(goals, "tonight")["steps"]]
-    assert tonight.index("Clear 1 Tau node: 1,000 MP") == 2
+    # after the turn-in, the Queen you can buy, and the reminder to keep the King Cards
+    assert tonight.index("Clear 1 Tau node: 1,000 MP") == 3
 
 
 def test_before_the_quest_there_is_one_step():
@@ -321,3 +346,20 @@ def test_before_the_quest_there_is_one_step():
     [goal] = tg.build_goals(tau, SimpleNamespace())["goals"]
     assert goal["steps"][0]["do"] == "Play the Tau quest"
     assert tg.build_goals({"available": False}, SimpleNamespace()) == {}
+
+
+def test_later_rank_ups_are_listed_and_their_cards_kept(monkeypatch):
+    _no_nodes(monkeypatch)
+    goals = tg.build_goals(_tau(_fornax(10000), _glaive(28000)), SimpleNamespace())
+    steps = _goal(goals, "TauFornaxSyndicate")["steps"]
+    assert steps[0]["items"][-1] == f"Keep 1 {QUEEN}: later rank-ups ask for them"
+    later = next(s for s in steps if s["do"] == "Later rank-ups still need")
+    assert later["items"][0] == (
+        "Fornax Alliance King Card: 4 more for rank 4. Lastbloom Lounge bounty, level 75-80: Final stage - 16.67%;"
+        " or buy from Garvon (Lastbloom Lounge): 5,000 Chips, one per store rotation"
+    )
+    assert later["items"][1] == "Universal Amniotika: 80 more for rank 4"
+    assert "Hold on to any Fornax Alliance King Card you pick up" in later["detail"]
+    # the mix carries only the reminder about turn-in items
+    hold = next(s for s in _goal(goals, "tonight")["steps"] if s["do"].startswith("Keep the Fornax Alliance"))
+    assert hold["items"] == ["Fornax Alliance King Card: 4 more for rank 4"]

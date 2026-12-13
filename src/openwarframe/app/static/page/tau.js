@@ -72,6 +72,12 @@ function tauSyndicate(s){
     if(n.unlocks) h+='<li class="muted">Unlocks '+esc(n.unlocks)+'</li>';
     h+='</ul>';
   } else if(s.joined) h+='<p>Top rank.</p>';
+  if((s.later||[]).length){
+    h+='<details><summary>Later rank-ups still need ('+s.later.length+')</summary><ul class="tau-list">'+s.later.map(function(x){
+      return '<li>'+tauNum(x.short)+' more × '+esc(x.name)+' <span class="muted">'+(x.ranks.length>1?'ranks ':'rank ')+x.ranks.join(', ')+'</span>'
+        +(x.where?'<div class="muted">'+esc(x.where)+'</div>':'')+(x.buy||[]).map(function(b){return '<div class="muted">Or buy from '+esc(b)+'</div>'}).join('')+'</li>';
+    }).join('')+'</ul></details>';
+  }
   var pl=s.plan;
   if(pl&&(pl.steps||[]).length){
     h+='<h3>Do now</h3><ol class="tau-list">'+pl.steps.map(function(st){

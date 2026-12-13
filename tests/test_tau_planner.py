@@ -296,6 +296,24 @@ def test_specimens_shared_by_two_items_are_kept_once():
     assert keep["HMSyndicateMedallionD"] == (2, 4)
 
 
+def test_later_rank_ups_count_what_is_left_after_the_next_one():
+    syn, _ranks = _real_syndicate("TauFornaxSyndicate")
+    inv = _cards(TauFornaxDogTagQueen=1, TauFornaxDogTagAce=2, TauFornaxResourceChips=351000)
+    later = {x["ids"][0].rsplit("/", 1)[-1]: x for x in tau_mod.later_needs(syn, 2, inv)}
+    # every King went in: rank 4 asks for 4; rank 5 asks for 5 Aces and you hold 2
+    assert (later["TauFornaxDogTagKing"]["short"], later["TauFornaxDogTagKing"]["ranks"]) == (4, [4])
+    assert (later["TauFornaxDogTagAce"]["short"], later["TauFornaxDogTagAce"]["have"]) == (3, 2)
+    # Queens are the next rank's (shown there); Chips cover ranks 4 and 5 after rank 3 takes 30,000
+    assert "TauFornaxDogTagQueen" not in later and "TauFornaxResourceChips" not in later
+    assert tau_mod.later_needs(syn, 2, None) == []
+    glaive, _ = _real_syndicate("HighMoonSyndicate")
+    inv = Inventory(loaded_at=datetime(2026, 12, 12, tzinfo=UTC), source="x", credits=0)
+    inv.misc[GLAIVE + "HMSyndicateMedallionD"] = 2
+    d = next(x for x in tau_mod.later_needs(glaive, 2, inv) if x["ids"] == [GLAIVE + "HMSyndicateMedallionD"])
+    # rank 3 takes one of the two; ranks 4 and 5 ask for 3 more
+    assert (d["have"], d["need"], d["short"], d["ranks"]) == (1, 3, 2, [4, 5])
+
+
 def test_quest_done_from_profile_or_inventory(tmp_path: Path):
     cx = _codex(tmp_path)
     joined = _report(cx, 5000, 1)

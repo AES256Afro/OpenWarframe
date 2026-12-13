@@ -202,6 +202,41 @@ def _fill(spares: list[dict], limit: int) -> tuple[int, list[dict]]:
     ]
 
 
+def later_needs(syn: dict, rank: int, inventory: Inventory | None) -> list[dict]:
+    """Sacrifice items the rank-ups after the next one ask for and you don't hold.
+
+    What you hold goes to the next rank-up first; the rest counts toward later ranks.
+    Cards and specimens show up here once turned in, which is easy to do by mistake.
+    """
+    if inventory is None:
+        return []
+    nxt_need: dict[tuple, int] = defaultdict(int)
+    later: dict[tuple, dict] = {}
+    for r in syn.get("ranks", []):
+        for s in r.get("sacrifice", []):
+            key = tuple(_ids(s["item"]))
+            if r["rank"] == rank + 1:
+                nxt_need[key] += int(s["count"])
+            elif r["rank"] > rank + 1:
+                row = later.setdefault(key, {"need": 0, "ranks": []})
+                row["need"] += int(s["count"])
+                row["ranks"].append(r["rank"])
+    out = []
+    for key, row in later.items():
+        have = max(0, (_held(list(key), inventory) or 0) - nxt_need.get(key, 0))
+        if row["need"] > have:
+            out.append(
+                {
+                    "ids": list(key),
+                    "need": row["need"],
+                    "have": have,
+                    "short": row["need"] - have,
+                    "ranks": row["ranks"],
+                }
+            )
+    return out
+
+
 def turn_in_plan(
     syn: dict,
     rank: int,
@@ -291,6 +326,20 @@ def build_syndicates(
         floor = sum(int(ranks[k].get("standing") or 0) for k in range(1, rank + 1) if k in ranks)
         width = int(nxt.get("standing") or 0) if nxt else int(cur.get("max") or 0)
         next_info = None
+
+        def sources(ids: list[str]) -> dict:
+            return {
+                "where": _best(_dedupe_sources(codex.sources_for(ids[0]))),
+                # a sure source next to the drop chance (Garvon sells each card)
+                "buy": [f"{v['where']}: {v['detail']}" for uid in ids for v in _vendor_rows(kb, uid, codex)],
+            }
+
+        later = [
+            {"id": x["ids"][0], "name": codex.name_of(x["ids"][0]), **x, **sources(x["ids"])}
+            for x in later_needs(syn, rank, inventory)
+        ]
+        for x in later:
+            del x["ids"]
         if nxt:
             sacrifice = []
             for s in nxt.get("sacrifice", []):
@@ -303,13 +352,7 @@ def build_syndicates(
                         "need": s["count"],
                         "have": held,
                         "short": None if held is None else max(0, s["count"] - held),
-                        "where": _best(_dedupe_sources(codex.sources_for(ids[0]))),
-                        # a sure source next to the drop chance (Garvon sells each card)
-                        "buy": [
-                            f"{v['where']}: {v['detail']}"
-                            for uid in ids
-                            for v in _vendor_rows(kb, uid, codex)
-                        ],
+                        **sources(ids),
                     }
                 )
             short = max(0, floor + width - standing)
@@ -369,6 +412,7 @@ def build_syndicates(
                 "in_hand": in_hand,
                 "in_hand_total": sum(x["standing"] for x in in_hand),
                 "plan": plan,
+                "later": later,
                 "tonight": tonight,
                 "shop": shop,
                 "standing_items": [

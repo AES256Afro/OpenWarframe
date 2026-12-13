@@ -3,7 +3,7 @@
 What changed in each release, newest first. Releases are on
 [GitHub](https://github.com/AES256Afro/OpenWarframe/releases).
 
-## Unreleased
+## 0.30.1
 
 - **Get inventory from game works again.** Since Update 45 the game no longer keeps request
   URLs with the session key in memory, so every grab ended in "No session found in the game

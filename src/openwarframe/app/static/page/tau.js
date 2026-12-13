@@ -24,7 +24,7 @@ function tauSyndicate(s){
     if(n.credits) h+='<li>'+tauNum(n.credits)+' credits'+(DATA.meta.inventory&&DATA.meta.inventory.credits!=null?' <span class="muted">(you have '+tauNum(DATA.meta.inventory.credits)+')</span>':'')+'</li>';
     (n.sacrifice||[]).forEach(function(x){
       var have=x.have==null?'':(x.short?' <span class="pill p-warn">have '+tauNum(x.have)+'</span>':' <span class="pill p-owned">have '+tauNum(x.have)+'</span>');
-      h+='<li>'+tauNum(x.need)+' × '+esc(x.name)+have+(x.where&&x.short!==0?'<div class="muted">'+esc(x.where)+'</div>':'')+'</li>';
+      h+='<li>'+tauNum(x.need)+' × '+esc(x.name)+have+(x.where&&x.short!==0?'<div class="muted">'+esc(x.where)+'</div>':'')+(x.short!==0?(x.buy||[]).map(function(b){return '<div class="muted">Or buy from '+esc(b)+'</div>'}).join(''):'')+'</li>';
     });
     if(n.unlocks) h+='<li class="muted">Unlocks '+esc(n.unlocks)+'</li>';
     h+='</ul>';

@@ -304,6 +304,12 @@ def build_syndicates(
                         "have": held,
                         "short": None if held is None else max(0, s["count"] - held),
                         "where": _best(_dedupe_sources(codex.sources_for(ids[0]))),
+                        # a sure source next to the drop chance (Garvon sells each card)
+                        "buy": [
+                            f"{v['where']}: {v['detail']}"
+                            for uid in ids
+                            for v in _vendor_rows(kb, uid, codex)
+                        ],
                     }
                 )
             short = max(0, floor + width - standing)

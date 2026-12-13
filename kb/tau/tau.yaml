@@ -383,6 +383,11 @@ advice:
 # Offers the game data does not list yet. `item` is what the vendor sells (a blueprint's
 # uniqueName for blueprints). Costs the wiki did not list on 2026-12-12 are left out.
 vendors:
+  - {item: /Lotus/Types/Gameplay/TauFornax/Resources/TauFornaxDogTagJoker, vendor: Garvon (Lastbloom Lounge), cost: "5,000 Chips, one per store rotation"}
+  - {item: /Lotus/Types/Gameplay/TauFornax/Resources/TauFornaxDogTagJack, vendor: Garvon (Lastbloom Lounge), cost: "5,000 Chips, one per store rotation"}
+  - {item: /Lotus/Types/Gameplay/TauFornax/Resources/TauFornaxDogTagQueen, vendor: Garvon (Lastbloom Lounge), cost: "5,000 Chips, one per store rotation"}
+  - {item: /Lotus/Types/Gameplay/TauFornax/Resources/TauFornaxDogTagKing, vendor: Garvon (Lastbloom Lounge), cost: "5,000 Chips, one per store rotation"}
+  - {item: /Lotus/Types/Gameplay/TauFornax/Resources/TauFornaxDogTagAce, vendor: Garvon (Lastbloom Lounge), cost: "5,000 Chips, one per store rotation"}
   - {item: /Lotus/Types/Recipes/WarframeRecipes/Brysko/BryskoBlueprint, vendor: Takkatamma (Lastbloom Lounge), cost: "50,000 Fornax Alliance standing", rank_label: rank 4 Celebrity}
   - {item: /Lotus/Types/Recipes/WarframeRecipes/Brysko/BryskoChassisBlueprint, vendor: Takkatamma (Lastbloom Lounge), cost: "20,000 Fornax Alliance standing", rank_label: rank 2 Feature}
   - {item: /Lotus/Types/Recipes/WarframeRecipes/Brysko/BryskoHelmetBlueprint, vendor: Takkatamma (Lastbloom Lounge), cost: "20,000 Fornax Alliance standing", rank_label: rank 2 Feature}

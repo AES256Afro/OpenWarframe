@@ -74,7 +74,7 @@ the codex (DE's drop tables); this file holds what the game data does not:
 | --- | --- |
 | `groups` | The new Tau items by group (Warframes, weapons, Caustic and Sensate mods, arcanes, augments, Primes), as uniqueNames, with a note per group. |
 | `syndicates` | Fornax Alliance and Cleaving Glaive: each rank's title, the standing it asks for on its own, its maximum, credits, sacrifice and unlocks; the turn-in items and what each is worth; the profile key for the daily allowance. |
-| `vendors` | Vendor offers the game data doesn't carry (Takkatamma, Helamek, Catulast...), with cost and rank. |
+| `vendors` | Vendor offers the game data doesn't carry (Takkatamma, Helamek, Catulast, Garvon's Portau Cards...), with cost and rank. Shown on items, and under a rank-up sacrifice you are short of. |
 | `advice` | Short how-to entries, each marked `official` (patch notes, DE) or `community` (shown as a third-party guide). |
 | `bounty_hubs`, `mission_aliases` | DE's internal bounty and mission names mapped to what the game shows (Casino is Lastbloom Lounge, Ooid is Sandstorm Survival). |
 | `score_ignore`, `enemy_notes` | Drops that show but don't rank a pool (Chips), and where each Tau enemy family fights. |

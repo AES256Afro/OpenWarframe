@@ -3,6 +3,13 @@
 What changed in each release, newest first. Releases are on
 [GitHub](https://github.com/AES256Afro/OpenWarframe/releases).
 
+## Unreleased
+
+- **Rank-up cards show where to buy them.** When a Fornax rank-up asks for Portau Cards you
+  don't have, the Tau page now adds "Or buy from Garvon (Lastbloom Lounge): 5,000 Chips, one
+  per store rotation" under the bounty that drops them. The offers are in the `vendors` list
+  of `kb/tau/tau.yaml`, so any kb vendor for a sacrifice item shows the same way.
+
 ## 0.30.2
 
 - **Tau turn-in advice respects the rank cap and later sacrifices.** The Tau page and the Easy

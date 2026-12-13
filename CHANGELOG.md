@@ -3,7 +3,7 @@
 What changed in each release, newest first. Releases are on
 [GitHub](https://github.com/AES256Afro/OpenWarframe/releases).
 
-## Unreleased
+## 0.31.1
 
 - **Later rank-ups still need.** The Tau planner now works out what the rank-ups after the next
   one ask for and you don't hold. What you hold goes to the next rank-up first. Each syndicate

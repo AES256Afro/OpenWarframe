@@ -296,6 +296,7 @@ enemy_notes:
   "Hokra-": Steel Path only; they hunt you in Fornax and Perita missions. A kill also gives 2 Steel Essence.
   "Sump ": Perita
   "Drowner ": Fornax missions and bounties
+  "Ancient Thumper": Garnet (Perita) Assassination boss
 
 # DE's drop tables name each Fornax hub's bounties by an internal word.
 bounty_hubs:

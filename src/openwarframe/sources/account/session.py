@@ -1,9 +1,11 @@
 """Read the live game session and download the full inventory (Windows only, opt-in).
 
-The game keeps its session key in memory as part of request URLs of the form
-``?accountId=<24 hex>&nonce=<digits>``. This module opens the Warframe process with
-read-only access (PROCESS_VM_READ), scans its private memory for that pattern, and uses
-the session key to request ``inventory.php``, the same call the game makes.
+The game keeps its session key in memory. Since Update 45 (December 2026) it is found in
+the login reply, a JSON object with ``"Nonce":<digits>`` and the account's ``"id":"<24 hex>"``;
+older builds also left request URLs of the form ``?accountId=<24 hex>&nonce=<digits>``
+behind. This module opens the Warframe process with read-only access (PROCESS_VM_READ),
+scans its private memory for either form, and uses the session key to request
+``inventory.php``, the same call the game makes.
 
 It never writes to the process, never injects code, never touches game files, and never
 stores the nonce: it is used for one request and discarded.
@@ -42,6 +44,14 @@ INVENTORY_HOSTS = ("https://mobile.warframe.com", "https://api.warframe.com")
 # (?!\d): a nonce must end where its digits end, so a cut-off copy never matches as a shorter key
 SESSION_RE = re.compile(rb"\?accountId=([0-9a-f]{24})&nonce=(\d{4,24})(?!\d)")
 MARKER = b"?accountId="
+# The login reply: {..."Nonce":1234567890,..."HUB":"https://...","id":"<account>",...}. The two
+# keys sit about 700 bytes apart in 45.0; the window leaves room for the reply to grow.
+LOGIN_NONCE_RE = re.compile(rb'"Nonce":(\d{4,24})[,}]')
+LOGIN_ID_RE = re.compile(rb'"id":"([0-9a-f]{24})"')
+LOGIN_MARKER = b'"Nonce":'
+LOGIN_WINDOW = 8192
+# a key the server refuses may be from an earlier login still in memory; try the next one
+MAX_TRIES = 3
 
 RISK_TEXT = (
     "OpenWarframe will read the running game's memory (read-only) to find your session key, "
@@ -57,6 +67,10 @@ class SessionError(RuntimeError):
     """Readable failure shown to the player."""
 
 
+class SessionRefused(SessionError):
+    """The server answered, and turned the session key down."""
+
+
 @dataclass
 class Session:
     account_id: str
@@ -68,31 +82,59 @@ class Session:
 
 
 def find_sessions(buf: bytes) -> Counter:
-    """Count (accountId, nonce) pairs in a block of memory."""
+    """Count (accountId, nonce) pairs in a block of memory, from request URLs and login replies."""
     found: Counter = Counter()
     start = 0
     while True:
         i = buf.find(MARKER, start)
         if i < 0:
-            return found
+            break
         m = SESSION_RE.match(buf, i)
         # a match that runs into the end of the block may be cut short; the overlapping
         # next block sees it whole
         if m and m.end() < len(buf):
             found[(m.group(1).decode(), m.group(2).decode())] += 1
         start = i + len(MARKER)
+    found.update(find_login_replies(buf))
+    return found
 
 
-def pick_session(found: Counter, expected_account: str | None = None) -> Session | None:
-    if not found:
-        return None
+def find_login_replies(buf: bytes) -> Counter:
+    """(accountId, nonce) from login replies: each ``"Nonce"`` paired with the nearest ``"id"``.
+
+    The patterns need their closing quote or comma, so a reply cut at the end of a block
+    never matches with a shortened key.
+    """
+    found: Counter = Counter()
+    start = 0
+    while True:
+        i = buf.find(LOGIN_MARKER, start)
+        if i < 0:
+            return found
+        m = LOGIN_NONCE_RE.match(buf, i)
+        if m:
+            lo = max(0, i - LOGIN_WINDOW)
+            ids = [
+                (abs(lo + x.start() - i), x.group(1)) for x in LOGIN_ID_RE.finditer(buf, lo, i + LOGIN_WINDOW)
+            ]
+            if ids:
+                found[(min(ids)[1].decode(), m.group(1).decode())] += 1
+        start = i + len(LOGIN_MARKER)
+
+
+def rank_sessions(found: Counter, expected_account: str | None = None) -> list[Session]:
+    """Candidates, most often seen first; the configured account's only, when it is there."""
     ranked = found.most_common()
     if expected_account:
         mine = [kv for kv in ranked if kv[0][0] == expected_account]
         if mine:
             ranked = mine
-    (account_id, nonce), hits = ranked[0]
-    return Session(account_id=account_id, nonce=nonce, hits=hits)
+    return [Session(account_id=a, nonce=n, hits=hits) for (a, n), hits in ranked]
+
+
+def pick_session(found: Counter, expected_account: str | None = None) -> Session | None:
+    ranked = rank_sessions(found, expected_account)
+    return ranked[0] if ranked else None
 
 
 # -- Windows process access ---------------------------------------------------------------
@@ -125,6 +167,11 @@ def scan_process(
     pid: int, *, expected_account: str | None = None, max_region: int = 512 << 20
 ) -> Session | None:
     """Read-only scan of a process's committed private memory for the session pattern."""
+    return pick_session(scan_sessions(pid, max_region=max_region), expected_account)
+
+
+def scan_sessions(pid: int, *, max_region: int = 512 << 20) -> Counter:
+    """Every (accountId, nonce) pair found in the process's committed private memory."""
     if sys.platform != "win32":
         raise SessionError("Reading the game session only works on Windows.")
     from ctypes import wintypes
@@ -173,7 +220,7 @@ def scan_process(
         addr = 0
         mbi = MBI()
         chunk = 16 << 20
-        overlap = 64
+        overlap = 2 * LOGIN_WINDOW  # a login reply across a block edge is seen whole in one block
         while k32.VirtualQueryEx(handle, ctypes.c_void_p(addr), ctypes.byref(mbi), ctypes.sizeof(mbi)):
             base, size = mbi.BaseAddress or 0, mbi.RegionSize
             if (
@@ -199,7 +246,7 @@ def scan_process(
                 break
     finally:
         k32.CloseHandle(handle)
-    return pick_session(found, expected_account)
+    return found
 
 
 # -- inventory download -------------------------------------------------------------------
@@ -209,7 +256,7 @@ def fetch_inventory(session: Session, client: httpx.Client | None = None) -> dic
     own = client is None
     client = client or httpx.Client(headers={"User-Agent": USER_AGENT}, timeout=60, follow_redirects=True)
     try:
-        last = ""
+        last, refused = "", False
         for host in INVENTORY_HOSTS:
             url = f"{host}/api/inventory.php"
             try:
@@ -225,8 +272,9 @@ def fetch_inventory(session: Session, client: httpx.Client | None = None) -> dic
                     continue
             last = f"HTTP {r.status_code}"
             if r.status_code in (400, 401, 403, 409):
+                refused = True
                 break  # the session key was refused; another host won't help
-        raise SessionError(
+        raise (SessionRefused if refused else SessionError)(
             f"Digital Extremes did not return your inventory ({last}). Finish loading into your "
             "Orbiter, wait a minute and try again."
         )
@@ -245,13 +293,19 @@ def grab_session(expected_account: str | None = None) -> tuple[str, dict]:
     pid = find_game_pid()
     if not pid:
         raise SessionError("Warframe is not running. Start the game, log in, then try again.")
-    session = scan_process(pid, expected_account=expected_account)
-    if not session:
+    candidates = rank_sessions(scan_sessions(pid), expected_account)
+    if not candidates:
         raise SessionError(
             "No session found in the game yet. Log in and wait until you are in your Orbiter, then try again."
         )
-    if expected_account and session.account_id != expected_account:
+    if expected_account and candidates[0].account_id != expected_account:
         raise SessionError(
             "The running game is signed in to a different account than the one OpenWarframe is set up for."
         )
-    return session.account_id, fetch_inventory(session)
+    last: SessionError | None = None
+    for session in candidates[:MAX_TRIES]:
+        try:
+            return session.account_id, fetch_inventory(session)
+        except SessionRefused as exc:
+            last = exc
+    raise last  # type: ignore[misc]

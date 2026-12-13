@@ -167,8 +167,14 @@ warframe-api-helper) instead reads the session key from the running game.
 `openwarframe.sources.account.session` does the same, conservatively:
 
 - Opens `Warframe.x64.exe` with `PROCESS_QUERY_LIMITED_INFORMATION | PROCESS_VM_READ` only.
-- Scans committed, private, readable memory for `?accountId=<24 hex>&nonce=<digits>`,
-  preferring matches for the configured account ID.
+- Scans committed, private, readable memory for the session key, preferring matches for
+  the configured account ID. Since Update 45 (December 2026) the game no longer leaves
+  request URLs with the key in memory; the login reply holds it, as `"Nonce":<digits>` with
+  the account's `"id":"<24 hex>"` about 700 bytes later in the same JSON. The older
+  `?accountId=<24 hex>&nonce=<digits>` URL form is still recognised.
+- If the server refuses a key (HTTP 400, 401, 403 or 409), it may be left from an earlier
+  login in the same game session, so the next candidate is tried, up to three in all. A
+  network failure is not retried.
 - Requests `inventory.php` from `mobile.warframe.com` (then `api.warframe.com`) once.
 - Never writes to the process, never injects, never stores the nonce.
 - Requires explicit consent the first time (CLI prompt or in-app panel), recorded as

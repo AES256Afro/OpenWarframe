@@ -3,6 +3,14 @@
 What changed in each release, newest first. Releases are on
 [GitHub](https://github.com/AES256Afro/OpenWarframe/releases).
 
+## Unreleased
+
+- **Get inventory from game works again.** Since Update 45 the game no longer keeps request
+  URLs with the session key in memory, so every grab ended in "No session found in the game
+  yet". The reader now also finds the key in the game's login reply. If DE refuses a key left
+  from an earlier login, it tries the next one (up to three). See
+  docs/ACCOUNT_DATA_ACCESS.md.
+
 ## 0.30.0
 
 - **Tau view.** A planner for the Update 45 loot. Fornax Alliance and Cleaving Glaive show your

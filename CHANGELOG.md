@@ -3,7 +3,7 @@
 What changed in each release, newest first. Releases are on
 [GitHub](https://github.com/AES256Afro/OpenWarframe/releases).
 
-## Unreleased
+## 0.31.4
 
 - **Ranks and daily limits follow the game, not only the profile.** DE's public profile can lag
   the game: on 18 December it still showed the old Cleaving Glaive rank and none of the day's
@@ -13,6 +13,7 @@ What changed in each release, newest first. Releases are on
   reset count as full after it, and the app redraws at the reset without a click. The Tau page
   says which of the two the figures came from and when, and Refresh profile says when DE's copy
   has not changed yet instead of "Profile refreshed".
+- **US spelling.** Text in the app and the docs uses US spelling.
 
 ## 0.31.3
 

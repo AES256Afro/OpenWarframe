@@ -16,6 +16,7 @@ function counts(){
   c.locked=DATA.items.filter(function(r){return r.access!=="Available"&&r.access!=="Leveled before"}).length;
   var tau=DATA.tau||{}, wins=DATA.wins||{};
   c.tau=tau.available?(tau.items||[]).filter(function(r){return r.need}).length+' to get':'';
+  c.clues=cluesLeft();
   c.wins=wins.available?(wins.wins||[]).filter(function(w){return !w.done}).length:'';
   return c;
 }

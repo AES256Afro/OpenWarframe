@@ -3,6 +3,20 @@
 What changed in each release, newest first. Releases are on
 [GitHub](https://github.com/AES256Afro/OpenWarframe/releases).
 
+## Unreleased
+
+- **Mysteries page for the Fornax Informer.** Warframe's log names every clue pickup by case and
+  the game's own clue number (`Manifold7`), and logs accusations, the case endings and the level
+  you are in. The new Mysteries page reads it live and keeps what it saw per account in
+  `clues.json`, so it survives game restarts. A matrix shows every clue of the three cases, found
+  or missing; each case has a diagram of its hub and the Nightwalk next to it, what is left to
+  find in each, the guides' spots with what each clipping says (and a link to pictures of each),
+  where you are now and which missing clues can be there, and the accusation lock until the
+  daily reset. The answer stays behind a spoiler until the game logs that the case is solved.
+  Clues picked up while the app was not reading the log can be marked by hand. The guides number
+  clues by their own route and say they unlock one at a time; the log shows neither holds, so
+  spots are listed per area. Spots and answers are in `kb/tau/mysteries.yaml` with their sources.
+
 ## 0.31.4
 
 - **Ranks and daily limits follow the game, not only the profile.** DE's public profile can lag

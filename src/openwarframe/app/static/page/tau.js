@@ -15,6 +15,15 @@ function tauResetTime(){
   var n=new Date(), r=new Date(Date.UTC(n.getUTCFullYear(),n.getUTCMonth(),n.getUTCDate()+1));
   return r.toLocaleTimeString([], {hour:"numeric", minute:"2-digit"});
 }
+// which of the profile and the inventory the ranks and daily limits came from (account/sync.py)
+function tauSource(){
+  var f=DATA&&DATA.meta&&DATA.meta.standing_from;
+  if(!f||!f.read_at) return '';
+  var d=new Date(f.read_at), today=d.toDateString()===new Date().toDateString();
+  var at=today?d.toLocaleTimeString([], {hour:"numeric", minute:"2-digit"}):d.toLocaleString([], {dateStyle:"medium", timeStyle:"short"});
+  var h='<p class="muted">Ranks and daily limits from your '+(f.source==="inventory"?'inventory':'profile')+', read at '+esc(at)+'.</p>';
+  return h+(f.note?'<p class="muted">'+esc(f.note)+'</p>':'');
+}
 function tauGoals(t){
   var G=t.goals||{};
   if(G.error) return '<div class="box"><p>'+esc(G.error)+'</p></div>';
@@ -27,7 +36,7 @@ function tauGoals(t){
       var full=s.after===0;
       var txt=s.left==null?"today's limit unknown":full?'limit reached today':tauNum(s.after)+' left today'+(s.after!==s.left?' after turn-ins':'');
       return '<span class="tg-chip'+(full?' full':'')+'"><b>'+esc(s.name)+'</b> rank '+s.rank+(s.title?' '+esc(s.title):'')+' · '+txt+'</span>';
-    }).join('')+'<span class="tg-chip">Limits reset at '+esc(tauResetTime())+'</span></div>';
+    }).join('')+'<span class="tg-chip">Limits reset at '+esc(tauResetTime())+'</span></div>'+tauSource();
   }
   h+='<div class="seg tg-goals" role="group" aria-label="Goal">'+list.map(function(g){return '<button type="button" data-tgoal="'+esc(g.id)+'" aria-pressed="'+(g===cur)+'">'+esc(g.title)+'</button>'}).join('')+'</div>';
   if(cur.summary) h+='<p class="tg-sum">'+esc(cur.summary)+'</p>';

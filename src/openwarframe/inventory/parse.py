@@ -72,6 +72,12 @@ class Inventory:
     founder: int | None = None  # Founder pack tier (Founder), None when absent
     focus: dict[str, int] = field(default_factory=dict)  # FocusXP: school code -> unspent Focus
     evolutions: dict[str, int] = field(default_factory=dict)  # EvolutionProgress: Incarnon weapon -> rank
+    # Affiliations: syndicate tag -> (rank, standing); None = no syndicate data in the file
+    affiliations: dict[str, tuple[int, int]] | None = None
+    # DailyAffiliation<Key>: standing still to earn today, keyed as in the profile ("Default" for the bare key)
+    daily_left: dict[str, int] | None = None
+    # when DE served this inventory (the time inside LastInventorySync's ObjectId); None when absent
+    synced_at: datetime | None = None
 
     def owns(self, unique_name: str) -> bool:
         return self.equipment.get(unique_name, 0) > 0
@@ -180,6 +186,20 @@ def parse_inventory(data: dict, *, source: str = "file") -> Inventory:
         t = _type(e)
         if t:
             inv.evolutions[t] = _count(e.get("Rank"))
+    if isinstance(data.get("Affiliations"), list):
+        inv.affiliations = {}
+        for e in _rows(data, "Affiliations"):
+            tag = e.get("Tag")
+            if isinstance(tag, str) and tag:
+                # ranks and standing go below zero with opposed syndicates
+                inv.affiliations[tag] = (_amount(e.get("Title")) or 0, _amount(e.get("Standing")) or 0)
+    daily = {
+        k.removeprefix("DailyAffiliation") or "Default": n
+        for k, v in data.items()
+        if isinstance(k, str) and k.startswith("DailyAffiliation") and (n := _amount(v)) is not None
+    }
+    inv.daily_left = daily or None
+    inv.synced_at = _oid_time(data.get("LastInventorySync"))
     inv.founder = _amount(data.get("Founder"))
     # wallet values end up on screen: only whole numbers get through, whatever the file says
     inv.endo = _amount(data.get("FusionPoints"))
@@ -203,6 +223,17 @@ def _amount(v) -> int | None:
     if isinstance(v, dict):  # MongoDB-style {"$numberLong": "123"}
         return _amount(v.get("$numberLong") or v.get("$numberInt"))
     return None
+
+
+def _oid_time(v) -> datetime | None:
+    """The time inside a MongoDB ObjectId ({"$oid": "<24 hex>"}): its first 4 bytes are Unix seconds."""
+    oid = v.get("$oid") if isinstance(v, dict) else None
+    if not isinstance(oid, str) or len(oid) != 24:
+        return None
+    try:
+        return datetime.fromtimestamp(int(oid[:8], 16), UTC)
+    except (ValueError, OverflowError, OSError):
+        return None
 
 
 def unwrap(data):

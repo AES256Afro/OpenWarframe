@@ -121,6 +121,7 @@ class AppState:
             stamp(s.codex_path),
             stamp(s.home / "names" / f"{self.names_lang}.json"),  # names refreshed or language changed
             self.names_lang,
+            datetime.now(UTC).date().isoformat(),  # daily limits refill at 00:00 UTC
         )
 
     def _latest_snapshot(self) -> Path | None:
@@ -187,7 +188,7 @@ class AppState:
                 return {"error": problem, "can_update": True}
             fp = self._fingerprint()  # the database may have just been replaced
             from ..account.store import SnapshotStore
-            from ..account.sync import reparse
+            from ..account.sync import reparse, with_inventory_standing
             from ..codex import Codex
             from ..inventory import load_inventory
             from ..report import build_report
@@ -217,11 +218,12 @@ class AppState:
                 )
             codex = Codex(s.codex_path)
             try:  # always close, so a failed build never leaves the database file locked
-                parsed = reparse(snap, codex)
+                parsed, standing_from = with_inventory_standing(reparse(snap, codex), inv, codex)
                 report = build_report(parsed, codex, inventory=inv)
                 standing_left = dict(parsed.progression.daily_affiliations)
                 data = build_app_data(report, codex, inv, daily_left=standing_left)
                 data["meta"]["standing_left"] = standing_left
+                data["meta"]["standing_from"] = standing_from
                 tr = self._translator(codex.conn)
                 if tr:
                     tr.strings({k: v for k, v in data.items() if k != "meta"})
@@ -694,7 +696,7 @@ class AppState:
     def export(self, body: bytes) -> dict:
         """Write the account exports (Excel, dashboard, guide...) like `openwarframe export`."""
         from ..account.store import SnapshotStore
-        from ..account.sync import reparse
+        from ..account.sync import reparse, with_inventory_standing
         from ..codex import Codex
         from ..exports import run_exports
         from ..exports.extras import export_folder, gather_extras
@@ -707,7 +709,7 @@ class AppState:
         store = SnapshotStore(s.snapshots_dir)
         snap = store.load("latest")
         with Codex(s.codex_path) as codex:
-            parsed = reparse(snap, codex)
+            parsed, _ = with_inventory_standing(reparse(snap, codex), inv, codex)
             report = build_report(parsed, codex, inventory=inv)
             extras = gather_extras(s, store, parsed, codex)
             tr = self._translator(codex.conn)
@@ -941,8 +943,17 @@ class AppState:
     def sync(self) -> dict:
         from ..account.sync import sync_profile
 
-        sync_profile(self.settings)
-        return self.build(force=True)
+        snapshot, _, written = sync_profile(self.settings)
+        data = self.build(force=True)
+        if written or not isinstance(data.get("meta"), dict):
+            return data
+        # the shared cache must not keep this one-off message: add it to a copy
+        read = snapshot.taken_at.astimezone().strftime("%H:%M")
+        note = (
+            f"Your profile has not changed since {read}. DE updates the public profile at most every "
+            "10 minutes; Get inventory from game shows ranks and daily limits right away."
+        )
+        return {**data, "meta": {**data["meta"], "sync_note": note}}
 
     def _store_inventory(self, data) -> None:
         from ..inventory import parse_inventory, unwrap

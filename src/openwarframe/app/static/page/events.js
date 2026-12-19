@@ -44,7 +44,7 @@ $("q").oninput=function(){
 $("refresh").onclick=function(){ whileBusy("refresh", function(){ toast("Fetching your profile…", 20000); return api("/api/sync",{method:"POST"}); }).then(function(d){
   // a failed refresh keeps what is on screen: only the very first load has nothing to keep
   if(d.error&&!d.setup&&DATA&&!DATA.error){ toast(d.error, 10000); return; }
-  load(d); toast(d.error?d.error:"Profile refreshed"); }).catch(unreachable); };
+  load(d); toast(d.error?d.error:(d.meta&&d.meta.sync_note)||"Profile refreshed", d.meta&&d.meta.sync_note?12000:undefined); }).catch(unreachable); };
 $("loadinv").onclick=function(){ $("invfile").click(); };
 $("export").onclick=exportAccount;
 $("updatedata").onclick=updateGameData;
@@ -107,7 +107,7 @@ setInterval(function(){
   api("/api/version").then(function(v){
     if(DATA_VERSION===null){ DATA_VERSION=v.version; return; }
     if(!v||v.error) return;
-    if(v.version!==DATA_VERSION){ DATA_VERSION=v.version; api("/api/data").then(function(d){ if(d.error&&DATA&&!DATA.error) return; load(d); toast("New profile or inventory data loaded."); }).catch(function(){}); }
+    if(v.version!==DATA_VERSION){ DATA_VERSION=v.version; api("/api/data").then(function(d){ if(d.error&&DATA&&!DATA.error) return; load(d); toast("Updated with new profile or inventory data, or the daily reset."); }).catch(function(){}); }
   }).catch(function(){});
 }, 30000);
 try{ VIEW=localStorage.getItem("owf-view")||"focus"; }catch(e){}

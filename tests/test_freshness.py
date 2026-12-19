@@ -197,3 +197,157 @@ def test_steel_path_only_filter_is_remembered_and_steers_the_picks():
     assert 'bind("fsponly","_sponly",function(r){return r.steel_path},"_nosp");' in PAGE
     assert "if(want===true&&CHECKS[k])" in PAGE
     assert "if(steelPathOnly()) return !!f.steel_path;" in PAGE  # Right now pick and suggestions
+
+
+# -- syndicate ranks and daily limits: profile, inventory and the daily reset ------------------
+
+RESET = datetime(2026, 12, 19, tzinfo=UTC)  # 00:00 UTC, 18:00 US Central
+
+
+def _tau_profile(glaive: tuple[int, int], daily: int, taken: datetime):
+    profile = {
+        "Results": [
+            {
+                "DisplayName": "Tester",
+                "PlayerLevel": 25,
+                "Missions": [],
+                "Affiliations": [
+                    {"Tag": "HighMoonSyndicate", "Title": glaive[0], "Standing": glaive[1]},
+                    {"Tag": "TauFornaxSyndicate", "Title": 3, "Standing": 133500},
+                ],
+                "DailyAffiliation": daily,
+                "DailyAffiliationGlaive": daily,
+                "DailyAffiliationTaufornax": daily,
+            }
+        ],
+        "Stats": {},
+    }
+    return parse_profile(profile, taken_at=taken)
+
+
+def _tau_inventory(synced: datetime):
+    return parse_inventory(
+        {
+            "Suits": [],
+            "MiscItems": [],
+            "Affiliations": [
+                {"Tag": "HighMoonSyndicate", "Title": 4, "Standing": 141000},
+                {"Tag": "TauFornaxSyndicate", "Title": 3, "Standing": 133500},
+                {"Tag": "NewSyndicate", "Title": 1, "Standing": 500},
+            ],
+            "DailyAffiliation": 28500,
+            "DailyAffiliationGlaive": 27000,
+            "DailyAffiliationTaufornax": 28500,
+            "LastInventorySync": {"$oid": f"{int(synced.timestamp()):08x}" + "0" * 16},
+        }
+    )
+
+
+def _ranks(snap) -> dict[str, tuple[int, int]]:
+    return {a.tag: (a.title, a.standing) for a in snap.progression.affiliations}
+
+
+def test_the_inventory_carries_syndicates_daily_limits_and_when_de_served_it():
+    synced = RESET + timedelta(minutes=16, seconds=50)
+    inv = _tau_inventory(synced)
+    assert inv.affiliations["HighMoonSyndicate"] == (4, 141000)
+    assert inv.daily_left == {"Default": 28500, "Glaive": 27000, "Taufornax": 28500}
+    assert inv.synced_at == synced
+    bare = parse_inventory({"Suits": [], "MiscItems": []})
+    assert bare.affiliations is None and bare.daily_left is None and bare.synced_at is None
+
+
+def test_a_newer_inventory_beats_a_profile_that_lags_the_game():
+    from openwarframe.account.sync import with_inventory_standing
+
+    # what happened on 2026-12-18: the profile read 10 minutes after the reset still had
+    # yesterday's limits and the old rank; the inventory read 6 minutes later had both
+    profile = _tau_profile((3, 139500), 0, RESET + timedelta(minutes=10, seconds=34))
+    inv = _tau_inventory(RESET + timedelta(minutes=16, seconds=50))
+    merged, info = with_inventory_standing(profile, inv, None, now=RESET + timedelta(minutes=18))
+    assert _ranks(merged)["HighMoonSyndicate"] == (4, 141000)
+    assert _ranks(merged)["NewSyndicate"] == (1, 500)
+    assert merged.progression.daily_affiliations["Glaive"] == 27000
+    assert info["source"] == "inventory" and info["note"] is None
+    assert profile.progression.daily_affiliations["Glaive"] == 0  # the stored snapshot is left alone
+    # a profile read a few minutes after the inventory can still be the older of the two
+    later = _tau_profile((3, 139500), 0, RESET + timedelta(minutes=21))
+    merged, info = with_inventory_standing(later, inv, None, now=RESET + timedelta(minutes=22))
+    assert info["source"] == "inventory" and _ranks(merged)["HighMoonSyndicate"] == (4, 141000)
+
+
+def test_a_profile_read_well_after_the_inventory_wins():
+    from openwarframe.account.sync import with_inventory_standing
+
+    inv = _tau_inventory(RESET - timedelta(hours=5))
+    profile = _tau_profile((4, 150000), 20000, RESET + timedelta(hours=1))
+    merged, info = with_inventory_standing(profile, inv, None, now=RESET + timedelta(hours=1, minutes=5))
+    assert info["source"] == "profile"
+    assert _ranks(merged)["HighMoonSyndicate"] == (4, 150000)
+    assert merged.progression.daily_affiliations["Glaive"] == 20000
+    assert merged.progression.affiliations == profile.progression.affiliations
+
+
+def test_limits_read_before_the_reset_are_full_after_it():
+    from openwarframe.account.sync import daily_standing_cap, with_inventory_standing
+
+    profile = _tau_profile((3, 139500), 0, RESET - timedelta(minutes=10))
+    before, _ = with_inventory_standing(profile, None, None, now=RESET - timedelta(minutes=1))
+    assert before.progression.daily_affiliations["Glaive"] == 0
+    after, info = with_inventory_standing(profile, None, None, now=RESET + timedelta(minutes=1))
+    assert daily_standing_cap(25) == 28500
+    assert set(after.progression.daily_affiliations.values()) == {28500}
+    assert info["note"] is None
+    # an inventory from before the reset is full again too
+    inv = _tau_inventory(RESET - timedelta(minutes=5))
+    after, info = with_inventory_standing(profile, inv, None, now=RESET + timedelta(minutes=1))
+    assert info["source"] == "inventory" and after.progression.daily_affiliations["Glaive"] == 28500
+
+
+def test_a_profile_read_just_after_the_reset_says_it_may_not_show_it():
+    from openwarframe.account.sync import with_inventory_standing
+
+    profile = _tau_profile((3, 139500), 0, RESET + timedelta(minutes=10))
+    merged, info = with_inventory_standing(profile, None, None, now=RESET + timedelta(minutes=12))
+    assert merged.progression.daily_affiliations["Glaive"] == 0  # not guessed
+    assert "Get inventory from game" in info["note"]
+    _, info = with_inventory_standing(profile, None, None, now=RESET + timedelta(hours=2))
+    assert info["note"]  # still the same read
+    late = _tau_profile((3, 139500), 0, RESET + timedelta(minutes=45))
+    assert with_inventory_standing(late, None, None, now=RESET + timedelta(hours=1))[1]["note"] is None
+
+
+def test_the_app_rebuilds_at_the_daily_reset(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    class Clock(datetime):
+        at = RESET - timedelta(minutes=1)
+
+        @classmethod
+        def now(cls, tz=None):
+            return cls.at
+
+    monkeypatch.setattr(server_mod, "datetime", Clock)
+    state = AppState(Settings(home=tmp_path, account_id="a" * 24))
+    before = state._fingerprint()
+    Clock.at = RESET + timedelta(minutes=1)
+    assert state._fingerprint() != before
+
+
+@pytest.mark.parametrize("written", [True, False])
+def test_refreshing_an_unchanged_profile_says_why(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, written: bool
+):
+    from openwarframe.account import sync as sync_mod
+
+    s = Settings(home=tmp_path, account_id="a" * 24)
+    snap = parse_profile(_profile(), taken_at=RESET)
+    monkeypatch.setattr(sync_mod, "sync_profile", lambda settings: (snap, tmp_path / "x.json", written))
+    state = AppState(s)
+    shared = {"meta": {"player": "Tester"}}
+    state.build = lambda force=False: shared
+    out = state.sync()
+    if written:
+        assert "sync_note" not in out["meta"]
+    else:
+        assert "10 minutes" in out["meta"]["sync_note"]
+        assert "sync_note" not in shared["meta"]  # the cached data is not changed
+    assert "d.meta.sync_note" in PAGE and "function tauSource" in PAGE and "standing_from" in PAGE

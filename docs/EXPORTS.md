@@ -52,11 +52,11 @@ fonts).
 | --- | --- | --- |
 | `summary` | key / value | Headline numbers. |
 | `categories` | one per masterable category | mastered, leveling (owned, below rank 30), missing (never leveled), total. |
-| `missing_items` | masterable items with no XP | `acquisition` summarises routes: Relics (farmable now / vaulted), Vendor / standing, Mission drops, Bounties, Enemy drops, Trade, or no drop data. `best_sources` lists the top sources for the blueprint and each component. |
+| `missing_items` | masterable items with no XP | `acquisition` summarizes routes: Relics (farmable now / vaulted), Vendor / standing, Mission drops, Bounties, Enemy drops, Trade, or no drop data. `best_sources` lists the top sources for the blueprint and each component. |
 | `missing_sources` | one row per source | Long form of the above, with a `farmable` flag for relics. |
 | `owned_items` | items with XP | rank (from XP), mastered, `xp_to_30`. |
 | `star_chart` | every node in the codex | completed, Steel Path, completions, mission type, faction, level. |
-| `syndicates` | each affiliation | Nightwave seasons are labelled individually. |
+| `syndicates` | each affiliation | Nightwave seasons are labeled individually. |
 | `achievements` | each tracked challenge | Named through the codex where possible. |
 | `intrinsics` | Railjack and Drifter | Ranks and unspent pools. |
 | `weapon_usage` | lifetime stats per item | kills, headshots, equip hours, XP. |
@@ -77,7 +77,7 @@ K-Drive deck, MOA and Hound model. PvP variant parts are ignored.
 - Mastery XP from star chart nodes, Steel Path and junctions is not in the profile. The
   items + intrinsics figure is computed exactly; the estimated total adds completed star
   chart and Steel Path nodes (14,569 for all 241 mastery nodes, about 60 each) and
-  junctions (1,000 each, normal and Steel Path), and is labelled as an estimate.
+  junctions (1,000 each, normal and Steel Path), and is labeled as an estimate.
 - Item ranks are capped at 30, or 40 for Kuva, Tenet, Coda and Dual Coda weapons,
   Paracesis and Necramechs; the profile keeps counting affinity past the cap.
 - Relic farmability means the relic appears in the current drop tables. It updates

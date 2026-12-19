@@ -52,7 +52,7 @@ def test_one_misread_slot_keeps_a_four_player_screen():
         "Burston Prime Barrel",
         "Lex Prime Receiver",
     ]
-    assert rank(matches)[-1].reason == "not recognised"
+    assert rank(matches)[-1].reason == "not recognized"
 
 
 def test_a_two_player_screen_is_still_two_players():

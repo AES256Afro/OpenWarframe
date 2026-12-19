@@ -3,7 +3,7 @@
 What changed in each release, newest first. Releases are on
 [GitHub](https://github.com/AES256Afro/OpenWarframe/releases).
 
-## Unreleased
+## 0.32.0
 
 - **Mysteries page for the Fornax Informer.** Warframe's log names every clue pickup by case and
   the game's own clue number (`Manifold7`), and logs accusations, the case endings and the level

@@ -1,3 +1,3 @@
 """OpenWarframe: export, explain and plan your Warframe account."""
 
-__version__ = "0.31.4"
+__version__ = "0.32.0"

@@ -82,6 +82,22 @@ the codex (DE's drop tables); this file holds what the game data does not:
 The profile keeps syndicate standing as a running total (Fornax rank 2 starts at 27,000). The
 planner adds the per-rank amounts up to the current rank to find where the rank starts.
 
+## Fornax Informer mysteries
+
+`kb/tau/mysteries.yaml` drives the Mysteries page (`src/openwarframe/guide/mysteries.py`). Which
+clues the player has comes from the game's log (`src/openwarframe/live/clues.py`); this file holds
+the rest:
+
+| Key | Holds |
+| --- | --- |
+| `cases` | The three cases. `flag` is the prefix of the game's clue flags (`Manifold7` is clue 7 of The Haulers' Debt), `level` the hub's name in level paths (`DocksHub`, `CasinoToDocksNightWalk`), `clues` and `inside` the clue counts, `people` the names in the case's `DM<Name>Finale` and `DM<Name>Accused` flags. |
+| `spots` | The guides' clue spots per case, `inside` the hub or `outside` on the Nightwalk next to it, with what each clipping says. The guides number them by their own route, which does not match the game's numbers, so the page lists them per area. |
+| `answer` | Culprit, the talks after the accusation, what is left once the game logs the ending flags (`finish`), and the reward. Shown as a spoiler until the case is solved. |
+| `how_it_works`, `sources` | Unlock, Nightwalks, the minimap marker and the accusation lock; the wiki and guide pages, with pictures of each spot. |
+
+Clues 1 to 6 of every case were picked up inside its hub and the higher numbers on Nightwalks and
+missions that start or end there; pickups came in any order.
+
 ## Easy wins
 
 `kb/account/` backs the Easy wins page (`src/openwarframe/guide/easy_wins.py`):

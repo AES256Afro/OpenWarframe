@@ -1,0 +1,184 @@
+# The Fornax Informer mysteries (Update 45, Tau): three cases solved by collecting
+# newspaper clippings, then accusing a suspect. Read by src/openwarframe/guide/mysteries.py.
+#
+# What the game itself tells us, from the owner's EE.log (game build 2026.12.18.12.51):
+#   - every pickup logs "Dialogue: Boolean <Case><N>", e.g. "Manifold7". <Case> is
+#     Lastbloom, Manifold or Rustgarden; N is the game's own clue number.
+#   - clues 1-6 of a case were all picked up inside its hub, the higher numbers on the
+#     Nightwalks and missions that start or end at that hub.
+#   - pickups came in any order (Lastbloom 2, 4, 1, 6, 5, 3), so the guides' claim that
+#     clues unlock one at a time does not hold, and their numbers follow their own route.
+#     The spots below are therefore listed per area, not matched to game numbers.
+#
+# Spots and clipping contents are paraphrased from the sources; the guides disagree in
+# places, and those spots say so.
+
+last_verified: 2026-12-19
+
+sources:
+  - title: The Fornax Informer - WARFRAME Wiki
+    url: https://wiki.warframe.com/w/The_Fornax_Informer
+    license: CC BY-NC-SA 3.0
+  - title: Scandal at the Lastbloom clipping locations, with a picture of each (itemlevel.net)
+    url: https://itemlevel.net/warframe-tau-all-newspaper-clippings-locations-scandal-at-the-lastbloom/
+  - title: The Haulers' Debt clipping locations, with a picture of each (itemlevel.net)
+    url: https://itemlevel.net/warframe-tau-all-newspaper-clippings-locations-the-haulers-debt/
+  - title: The First Block clipping locations, with a picture of each (itemlevel.net)
+    url: https://itemlevel.net/warframe-tau-all-newspaper-clippings-locations-the-first-block/
+  - title: Mystery walkthroughs (games.gg)
+    url: https://games.gg/warframe/guides/how-to-solve-haulers-debt-mystery-in-warframe/
+  - title: The Fornax Informer overview (tposegaming)
+    url: https://tposegaming.com/warframe-fornax-informer/
+
+how_it_works:
+  - Finish the Tau quest and reach Fornax Alliance rank 3 (Headliner). Urxon's newsstand in the Lastbloom Lounge opens The Fornax Informer first; after that Plix (Manifold 90-BF) and Plax (Elder Rustgarden) do too.
+  - Each case has six clippings inside its hub and three or four outside it, on the stretch of Nightwalk right next to the hub. Nightwalks and missions that start or end at that hub pass it. Talk to Laika by the hub exit and choose Head Out to start a Nightwalk.
+  - The minimap marks a clipping once you are within about 10 meters (height does not count), and a sound plays when you pick one up.
+  - To accuse, open the Informer at a newsstand, go to Suspects and choose Solve. You do not need every clipping first (a case has been seen solved with 9 of 10). A wrong accusation locks that case until the daily reset (00:00 UTC), so be sure before you confirm. The lock is per case: you can accuse in two cases on the same day.
+
+cases:
+  - id: lastbloom
+    flag: Lastbloom          # the clue booleans are Lastbloom1 ... Lastbloom10
+    title: Scandal at the Lastbloom
+    hub: Lastbloom Lounge
+    level: Casino            # CasinoHub, CasinoToDocksNightWalk, ...
+    newsstand: Urxon
+    clues: 10
+    inside: 6
+    # names in the case's DM<Name>Finale / DM<Name>Accused flags (DMLaryndeFinale, DMGarvonAccused)
+    people: [Larynde, Garvon]
+    pictures: https://itemlevel.net/warframe-tau-all-newspaper-clippings-locations-scandal-at-the-lastbloom/
+    spots:
+      - area: inside
+        where: In the alcove to the left of Takkatamma (fast travel to her).
+        note: itemlevel puts its first clipping in a corner near the spawn point, behind a seated person in a forcefield.
+      - area: inside
+        where: Along the path to the left of the real Larynde, by the Portau tables.
+      - area: inside
+        where: Lower floor, in the hallway straight across from the Holo-Larynde.
+      - area: inside
+        where: Behind the pod-shaped structure to the left of Garvon's bar.
+      - area: inside
+        where: By the planter next to Garvon's bar.
+      - area: inside
+        where: On the Portau table to the left of the real Larynde.
+      - area: outside
+        where: Leaving the Lounge, on the lower level to the left of the ramp that goes down on the right.
+        note: itemlevel puts one in the fountain's water stream instead.
+      - area: outside
+        where: On the far side of the fountain.
+      - area: outside
+        where: Inside the planter on the left.
+      - area: outside
+        where: Inside the fountain on the left, next to the left planter.
+    answer:
+      culprit: Garvon, the Lounge's bartender
+      why: He owes the Hunra and has been blackmailing Larynde with proof of her old dealings with them.
+      then:
+        - Confront Garvon in the Lounge. Pay him 30,000 Chips for the dossier, or hand him over to Larynde for nothing.
+        - Go back to Larynde to close the case.
+      # what is left once the game logs the case's ending flags (set at the talk with the culprit)
+      finish:
+        - Go back to Larynde in the Lounge to close the case.
+      reward: View From The Top Honoria (the wiki ties it to paying for the dossier) and Tau's Constable Honoria
+
+  - id: manifold
+    flag: Manifold
+    title: The Haulers' Debt
+    hub: Manifold 90-BF
+    level: Docks
+    newsstand: Plix
+    clues: 10
+    inside: 6
+    people: [Ikkilyst, Takka, Takkatamma]  # the log says DMIkkilystFinale, DMTakkaAccused
+    pictures: https://itemlevel.net/warframe-tau-all-newspaper-clippings-locations-the-haulers-debt/
+    spots:
+      - area: inside
+        where: On your left after you load in, at the base of the glowing orange display.
+        says: Ikkilyst offers a reward to whoever killed the old head of the Haulers ten years ago.
+      - area: inside
+        where: Drop to the ledge below the first one, by the stacked boxes.
+        says: Clorgo was found dead under the pier umbilika; the Haulers call it an accident.
+      - area: inside
+        where: One more level down, on the floor under the boxes near a walkway.
+        says: Clorgo turned down a partnership with the Hunra, with Ikkilyst present.
+      - area: inside
+        where: With your back to Vyathan, look across the room. It sits against the curved wall of the ramp.
+        says: Vyathan's ship has docked at the Haulers' house every night.
+      - area: inside
+        where: On the ground at the foot of the curved wall of the other ramp.
+        says: Raspos drank at the Haulers' table three nights running; the son was there, the daughter was not.
+      - area: inside
+        where: Near Laika at the hub exit, on the ground on the left beside a Sentient.
+        says: 'A personal ad from "R": the pier at three, bring the paper, be ready to sign.'
+      - area: outside
+        where: Turn right from the entrance onto the raised walkway.
+        note: games.gg says it is on a balcony above a red door (bullet jump to the catwalk); itemlevel shows it on the ground beside stacked containers.
+        says: Raspos's memorial, and a rumor that he was seen leaving the pier the night Clorgo died.
+      - area: outside
+        where: On the far side of the area, beside a stack of boxes.
+        says: The Haulers' skiff log. Vessel 1, family only, made an unsigned trip the night Clorgo died.
+      - area: outside
+        where: Drop left to the lower walkway, near two bronze pillars and a group of Sentients.
+        says: A correction. The daughter found the body, not the dockhands.
+      - area: outside
+        where: Up the ramp from the bronze pillars, on the left at the top, beside boxes.
+        says: The Haulers' daughter was seen at the Hunra's table, and Ikkilyst lost his wages at Portau.
+    answer:
+      culprit: Takkatamma, Clorgo's daughter and Ikkilyst's sister
+      why: She took Vessel 1 to the pier that night and was there before anyone else.
+      then:
+        - Talk to Takkatamma in the Lastbloom Lounge.
+        - Go back to Ikkilyst in Manifold 90-BF and choose what to tell him.
+      finish:
+        - Go back to Ikkilyst in Manifold 90-BF and choose what to tell him about his sister.
+      reward: Hawkshaw Honoria
+
+  - id: rustgarden
+    flag: Rustgarden
+    title: The First Block
+    hub: Elder Rustgarden
+    level: Junkyard
+    newsstand: Plax
+    clues: 9
+    inside: 6
+    people: [Mantanimax, Helamek]  # not seen in a log yet
+    pictures: https://itemlevel.net/warframe-tau-all-newspaper-clippings-locations-the-first-block/
+    spots:
+      - area: inside
+        where: Look to your left right after you spawn in.
+        says: A notice asking for something lost from the Rustgarden to be returned.
+      - area: inside
+        where: Climb the first pillar around Mantanimax.
+        says: Palanax, keeper of the First Block, was found dead in the south compactor. Helamek found him and takes the keeper's key.
+      - area: inside
+        where: On the next pillar around Mantanimax.
+        says: The First Block has one lock and two keys, kept apart by Mantanimax and Palanax.
+      - area: inside
+        where: Standing at Mantanimax, turn around. Far left, behind rusted debris.
+        note: The guides swap this spot and the next one.
+        says: 'A letter signed "H": pay the Garden''s debts by selling relics.'
+      - area: inside
+        where: On top of the doorway (bullet jump up).
+        says: 'A sealed Rustgarden crate left by the south gate at night for the Lastbloom cellar, paid in chips, signed "G".'
+      - area: inside
+        where: Standing at Mantanimax, to the right, behind rusted debris and statues.
+        says: Personals. Mantanimax says nothing is for sale, "H" complains about quality, and the crate went upstairs.
+      - area: outside
+        where: Leaving the garden, keep to the right wall. It is in the rusted debris at the edge of the path.
+        says: Raspos was killed near the Lastbloom, with melted Rustgarden iron in his trunk.
+      - area: outside
+        where: Take the ramp on the right toward the grey chitin wall. It is in front of rusted debris.
+        says: The gates were rebuilt from the Garden's own melted iron instead of taking the Hunra's offer.
+      - area: outside
+        where: Past the tree-trunk mushrooms, look across to a ledge beside a red light.
+        says: The new gates carry an inscription in the old tongue that the Elder will not translate.
+    answer:
+      culprit: Helamek
+      why: Palanax died in a fight with him while he planned to sell the First Block.
+      then:
+        - Confront Helamek. Ask him to translate the inscription too.
+        - Confront Mantanimax, who melted the real First Block down for the gates. Both talks are needed to close the case.
+      finish:
+        - Make sure you have talked to both Helamek and Mantanimax in the Elder Rustgarden; the case needs both.
+      reward: Gumshoe Honoria

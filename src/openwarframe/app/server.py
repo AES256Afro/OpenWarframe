@@ -97,6 +97,7 @@ class AppState:
         self.prefs_lock = threading.Lock()
         self.windows = None  # NativeWindows when the app has its own window
         self._live: tuple[tuple, float, dict] | None = None  # (key, time.monotonic(), answer)
+        self.clue_watcher = None  # live.clues.ClueWatcher, made on the first Mysteries request
 
     @property
     def inventory_path(self) -> Path:
@@ -940,6 +941,52 @@ class AppState:
             log.info("consent to read the game session taken back")
         return {"ok": True, "session_ok": False}
 
+    def mysteries(self, change: dict | None = None) -> dict:
+        """The Fornax Informer cases with the clues the game log shows you have.
+
+        ``change`` marks one clue by hand: {"case": id, "clue": n, "found": true|false|null}.
+        """
+        from ..guide.mysteries import build_mysteries, load_mysteries, people
+        from ..live.clues import ClueWatcher, apply_events, load_ledger, save_ledger, set_by_hand
+
+        try:
+            from ..guide.kb import kb_dir
+
+            kb = load_mysteries(kb_dir())
+        except FileNotFoundError:
+            kb = {}
+        if not kb.get("cases"):
+            return {"available": False}
+        if self.clue_watcher is None:
+            self.clue_watcher = ClueWatcher([c["flag"] for c in kb["cases"]])
+        watcher = self.clue_watcher
+        path = self.settings.account_dir / "clues.json"
+        info: dict = {"found": False}
+        with watcher.lock:
+            try:
+                events = watcher.poll()
+                st = watcher.log_path().stat()
+                age = time.time() - st.st_mtime
+                # the game writes to its log many times a minute while it runs
+                info = {"found": True, "age_min": round(age / 60, 1), "live": age < 120}
+            except (OSError, RuntimeError) as exc:
+                log.info("EE.log not readable for clues: %s", exc)
+                events = []
+            ledger = load_ledger(path)
+            changed = apply_events(ledger, events, people(kb))
+            if change:
+                case = next((c for c in kb["cases"] if c["id"] == change.get("case")), None)
+                n = change.get("clue")
+                if case is None or not isinstance(n, int) or not 1 <= n <= int(case["clues"]):
+                    raise ValueError("no such clue")
+                found = change.get("found")
+                set_by_hand(ledger, case["flag"], n, None if found is None else bool(found))
+                changed = True
+            if changed:
+                save_ledger(path, ledger)
+            here, here_at = watcher.parser.place, watcher.parser.place_at
+        return build_mysteries(kb, ledger, here=here, here_at=here_at, log=info)
+
     def sync(self) -> dict:
         from ..account.sync import sync_profile
 
@@ -1146,6 +1193,12 @@ def make_handler(state: AppState):
                     self._json({"error": friendly_error(exc, "load the world state")})
             elif self.path == "/api/prefs":
                 self._json(state.get_prefs())
+            elif self.path == "/api/mysteries":
+                try:
+                    self._json(state.mysteries())
+                except Exception as exc:  # noqa: BLE001 - shown on the Mysteries page
+                    log.exception("mysteries failed")
+                    self._json({"available": False, "error": f"Could not read the clues: {exc}"})
             elif urlsplit(self.path).path == "/api/frame-build":
                 if not self._origin_ok():
                     return
@@ -1283,6 +1336,11 @@ def make_handler(state: AppState):
                     self._json({**prices, **stats})
                 elif self.path == "/api/prefs":
                     self._json(state.save_prefs(body, from_page=True))
+                elif self.path == "/api/mysteries":
+                    req = json.loads(body.decode("utf-8") or "{}")
+                    if not isinstance(req, dict):
+                        raise ValueError("expected an object")
+                    self._json(state.mysteries(change=req))
                 elif self.path == "/api/reward/watch":
                     req = json.loads(body.decode("utf-8") or "{}")
                     on = bool(req.get("on"))

@@ -143,6 +143,16 @@ lists the Warframes, weapons, mods, arcanes and Primes with what you own, the be
 each part, vendor costs, and warframe.market prices on request. Drop chances come from DE's drop
 tables; vendor prices and rank costs come from `kb/tau/tau.yaml`, which links its sources.
 
+### Mysteries
+
+The three Fornax Informer cases. Every clue you pick up is read from the game's log as it happens,
+by the game's own clue number, with when and where you found it, so the page shows exactly which
+clue is missing: inside the hub, or on the Nightwalk next to it. Each case has a diagram of the
+hub and its Nightwalk with the clues still to find, the guides' spots with what each clipping
+says, where you are now and what can be found there, the accusation lock until the daily reset,
+and the answer behind a spoiler. Clues picked up while OpenWarframe was not reading the log can
+be marked by hand.
+
 ### Live
 
 Current fissures, void storms, invasions and Baro Ki'Teer, matched to your relics and needs. It

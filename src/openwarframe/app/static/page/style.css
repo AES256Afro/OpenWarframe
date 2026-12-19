@@ -268,3 +268,36 @@ th.tipoff .tiptext{display:none}
 .tg-steps .muted{font-size:13px}
 .tg-steps ul{margin:4px 0 0; padding-left:1.1em; display:grid; gap:3px; font-size:13px}
 .box details summary{cursor:pointer; color:var(--muted); font-size:13px}
+/* Fornax Informer mysteries: clue matrix and the hub / Nightwalk layout per case */
+.mx-here{margin:0; font-size:15px}
+.mx-wrap{overflow-x:auto}
+.mx{width:auto; font-size:13px}
+.mx th, .mx td{position:static; background:none; padding:4px 3px; border-bottom:1px solid var(--line); text-align:center; vertical-align:middle}
+.mx thead th{font:600 11px var(--mono); letter-spacing:.06em; text-transform:uppercase; color:var(--muted); padding:6px 4px}
+.mx tbody th{text-align:left; padding-right:12px; font-weight:600; white-space:nowrap}
+.mx tbody th a{color:var(--fg)}
+.mx td:last-child{text-align:left; padding-left:12px; white-space:nowrap}
+.mx-c{width:34px; height:34px; border-radius:50%; border:2px solid var(--line); background:var(--panel2); color:var(--muted); font:700 12px var(--body); cursor:pointer; display:inline-grid; place-items:center; position:relative; padding:0}
+.mx-c.got{background:var(--gold); border-color:var(--gold); color:var(--on-accent)}
+.mx-c.got .mx-n{position:absolute; right:-3px; bottom:-5px; font:700 10px var(--mono); background:var(--panel); color:var(--fg); border-radius:6px; padding:0 3px}
+.mx-c.miss{border:2px dashed var(--warn); color:var(--warn); background:var(--warn-soft)}
+.mx-c.hand{box-shadow:0 0 0 2px var(--violet)}
+.mx-c:focus-visible{outline:2px solid var(--cyan); outline-offset:2px}
+.mx-na{color:var(--muted)}
+.mc-list{display:grid; gap:16px}
+.mc-steps{font-size:13.5px}
+.box h3{font-size:13.5px}
+.ly{width:100%; max-width:640px; height:auto}
+.ly-zone{fill:var(--panel2); stroke:var(--line); stroke-width:1.5}
+.ly-walk{stroke-dasharray:6 4}
+.ly-zone.ly-you{stroke:var(--cyan); stroke-width:2.5}
+.ly-lbl{fill:var(--muted); font:600 11.5px var(--body)}
+.ly-small{fill:var(--muted); font:11px var(--body)}
+.ly-arrow{stroke:var(--muted); stroke-width:2; fill:none}
+.ly-headp{fill:var(--muted)}
+.ly-got circle{fill:var(--gold)}
+.ly-got text{fill:var(--on-accent); font:700 12px var(--body)}
+.ly-miss circle{fill:var(--warn-soft); stroke:var(--warn); stroke-width:2; stroke-dasharray:4 3}
+.ly-miss text{fill:var(--warn); font:700 12px var(--body)}
+@media (prefers-reduced-motion: no-preference){ .ly-miss circle{animation:ly-pulse 1.6s ease-in-out infinite} }
+@keyframes ly-pulse{ 50%{stroke-opacity:.35} }

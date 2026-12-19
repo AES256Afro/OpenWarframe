@@ -250,7 +250,7 @@ def rank(
     for i, m in enumerate(matches):
         e = m.entry
         if e is None:
-            out.append(Ranked(i, m, False, None, "not recognised"))
+            out.append(Ranked(i, m, False, None, "not recognized"))
             continue
         held = owned_parts.get(e.unique_name, 0) + (owned_parts.get(e.makes, 0) if e.makes else 0)
         needed = e.final_item in needed_items and held < e.need and e.final_item not in owned_items

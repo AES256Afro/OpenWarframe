@@ -60,11 +60,11 @@ reward boxes and `result.json` are what matter.
    measurements and have only been checked on synthetic images. Needed: recordings at
    1080p and 1440p, and in the owner's windowed size (1920x1009: the helper scales by
    height there, as WFInfo does). Target from PLAN.md: 95 % name accuracy.
-2. **Real text rendering.** Game fonts, theme colours, glow and the item art behind the
-   names may need a different `ocr.prepare` (threshold, colour filter by UI theme,
-   larger upscale). WFInfo filters by theme colour; we only greyscale, invert and
+2. **Real text rendering.** Game fonts, theme colors, glow and the item art behind the
+   names may need a different `ocr.prepare` (threshold, color filter by UI theme,
+   larger upscale). WFInfo filters by theme color; we only grayscale, invert and
    stretch contrast so far.
-3. **Solo and 2/3-player runs**, to confirm the centring rule and the squad-size
+3. **Solo and 2/3-player runs**, to confirm the centering rule and the squad-size
    detection (`RewardCatalog.pick_layout`), and that solo runs log the same lines.
 4. **UI scale.** The owner's EE.cfg has no `Flash.FlashDrawScale` key (WFInfo's source),
    so the helper assumes 1.0. A run with a non-default HUD/menu scale would show which

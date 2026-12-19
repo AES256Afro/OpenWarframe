@@ -655,7 +655,7 @@ def build_mastery_plan(report: Report, kb: MasteryKB, *, now: datetime | None = 
         TonightItem(
             id="slots",
             title="Sell mastered duplicates to open weapon and frame slots",
-            detail=f"You have {facts['mastered_items']} items at rank 30. Mastery stays when you sell. Keep favourites, sell the rest.",
+            detail=f"You have {facts['mastered_items']} items at rank 30. Mastery stays when you sell. Keep favorites, sell the rest.",
             gain=None,
             gain_label="slots",
         )

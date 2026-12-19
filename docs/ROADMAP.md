@@ -257,7 +257,7 @@ have not unlocked, what you probably never knew existed.
 - Account stage detection from quests completed, MR, nodes, systems unlocked (early game / star chart / mid / late / endgame / completionist).
 - Goal engine: predefined goals (reach MR N, complete the star chart, finish all quests, unlock Helminth, Steel Path, Incarnons, Archon shards, Arcanes, Focus schools, Railjack intrinsics, Necramech, Duviri, 1999 content...) with prerequisites, steps and "where to go", each step resolvable against the snapshot so progress is automatic. Custom goals ("build Wisp Prime") expand into the crafting tree plus farm plan.
 - Knowledge base in `kb/` (YAML, schema in `docs/KNOWLEDGE_BASE.md`): systems explainers, hidden and overlooked mechanics, achievements worth chasing (`ExportChallenges` vs `ChallengeProgress`), economy tips, quality-of-life settings. Every entry has an `applies_if` rule so it only shows when relevant, and cited sources.
-- First 60 reviewed entries, prioritised by "things long-time players commonly miss".
+- First 60 reviewed entries, prioritized by "things long-time players commonly miss".
 - Guide section in dashboard and report; `openwarframe guide` in the CLI.
 
 **Acceptance**

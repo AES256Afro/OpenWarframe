@@ -260,8 +260,9 @@ def export(
         raise typer.BadParameter("budget must be compact or full")
     targets = _cloud_targets(copy_to)
     with Codex(s.codex_path) as codex, console.status("Building report..."):
-        parsed = reparse(snap, codex)
-        report = build_report(parsed, codex, anonymize=share, inventory=_saved_inventory(s))
+        inv = _saved_inventory(s)
+        parsed = _with_inventory(reparse(snap, codex), inv, codex, snapshot)
+        report = build_report(parsed, codex, anonymize=share, inventory=inv)
         extras = _export_extras(s, store, snapshot, parsed, codex)
         tr = _names_translator(s, codex, names)
     target = out or _export_folder(s, snap, share)
@@ -495,12 +496,18 @@ def _load_report(snapshot: str, share: bool = False):
     except FileNotFoundError:
         console.print("[red]No snapshot yet; run `openwarframe sync` first.[/red]")
         raise typer.Exit(code=1) from None
+    inv = _saved_inventory(s)
     with Codex(s.codex_path) as codex:
-        return (
-            s,
-            snap,
-            build_report(reparse(snap, codex), codex, anonymize=share, inventory=_saved_inventory(s)),
-        )
+        parsed = _with_inventory(reparse(snap, codex), inv, codex, snapshot)
+        return s, snap, build_report(parsed, codex, anonymize=share, inventory=inv)
+
+
+def _with_inventory(parsed, inv, codex, snapshot: str):
+    """Syndicate ranks and daily limits from the saved inventory when it is newer, as the app
+    shows them; an older snapshot keeps its own figures."""
+    from .account.sync import with_inventory_standing
+
+    return with_inventory_standing(parsed, inv, codex)[0] if snapshot == "latest" else parsed
 
 
 def _saved_inventory(s):

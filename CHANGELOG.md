@@ -3,6 +3,17 @@
 What changed in each release, newest first. Releases are on
 [GitHub](https://github.com/AES256Afro/OpenWarframe/releases).
 
+## Unreleased
+
+- **Ranks and daily limits follow the game, not only the profile.** DE's public profile can lag
+  the game: on 18 December it still showed the old Cleaving Glaive rank and none of the day's
+  standing 10 minutes after the 00:00 UTC reset, while the inventory read from the game had both.
+  Syndicate ranks, standing and daily limits now come from the inventory whenever it is at least
+  as new as the profile (allowing for the profile's 10-minute cache). Limits read before the last
+  reset count as full after it, and the app redraws at the reset without a click. The Tau page
+  says which of the two the figures came from and when, and Refresh profile says when DE's copy
+  has not changed yet instead of "Profile refreshed".
+
 ## 0.31.3
 
 - **How far your spares go tomorrow.** Once a Tau syndicate's daily limit is reached, the farming step

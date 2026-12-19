@@ -204,7 +204,7 @@ def build_weekly(ws: dict, data: dict, place, now_ms: int) -> list[dict]:
                 "id": f"standing|{key}",
                 "kind": "Standing today",
                 "what": STANDING_NAMES.get(key, _words(key)),
-                "detail": f"{left:,} standing left today (at your last profile refresh)",
+                "detail": f"{left:,} standing left today (at your last profile or inventory refresh)",
                 "for_you": left > 0,
                 "note": "Resets at 00:00 UTC",
                 "hours_left": None,

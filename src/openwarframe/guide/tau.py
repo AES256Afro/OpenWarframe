@@ -13,6 +13,7 @@ from pathlib import Path
 
 import yaml
 
+from ..account.sync import daily_standing_cap
 from ..codex import Codex
 from ..codex.names import mission_label
 from ..inventory import Inventory
@@ -24,7 +25,6 @@ BOUNTY_REGION = "Fornax"
 # the Hokra Brothers come in Tau Steel Path missions
 TAU_ENEMY_PREFIXES = ("Drowner ", "Sump ", "Alliance ", "Hokra-")
 TAU_QUEST = "/Lotus/Types/Keys/TauFornaxQuest/TauFornaxQuestKeyChain"
-STANDING_CAP_BASE, STANDING_CAP_PER_MR = 16000, 500
 _BOUNTY = re.compile(r"Level (\d+) - (\d+) Tau Fornax (\w+) Bounty")
 
 
@@ -35,11 +35,6 @@ def load_tau_kb(kb_root: Path | None) -> dict:
     if not path.exists():
         return {}
     return yaml.safe_load(path.read_text(encoding="utf-8")) or {}
-
-
-def daily_standing_cap(mastery_rank: int) -> int:
-    """Standing a syndicate can give per day: 16,000 + 500 per Mastery Rank."""
-    return STANDING_CAP_BASE + STANDING_CAP_PER_MR * max(0, mastery_rank)
 
 
 def _ids(item) -> list[str]:

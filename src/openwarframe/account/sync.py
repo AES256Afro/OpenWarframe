@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import json
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 import httpx
 
@@ -12,9 +14,19 @@ from ..config import Settings
 from ..fsutil import atomic_write_text
 from ..http import CachedClient
 from ..sources.account.profile import ProfileError, fetch_profile
-from .model import Snapshot
-from .parse import parse_profile
+from .model import Affiliation, Snapshot
+from .parse import _syndicate_name, parse_profile
 from .store import SnapshotStore
+
+if TYPE_CHECKING:
+    from ..inventory import Inventory
+
+# DE serves the public profile with Cache-Control max-age=600, so what it shows can be that
+# much older than the moment it was read.
+PROFILE_LAG = timedelta(minutes=10)
+# On 2026-12-18 the profile still showed the day before's limits 10.5 minutes after the
+# reset; within this window after a reset a profile's daily limits are not trusted to be new.
+RESET_DOUBT = timedelta(minutes=30)
 
 
 def sync_profile(
@@ -85,3 +97,70 @@ def reparse(snapshot: Snapshot, codex: Codex | None) -> Snapshot:
     if not raw:
         return snapshot
     return parse_profile(raw, platform=snapshot.identity.platform, codex=codex, taken_at=snapshot.taken_at)
+
+
+def daily_standing_cap(mastery_rank: int) -> int:
+    """Standing each syndicate can give per day: 16,000 + 500 per Mastery Rank."""
+    return 16000 + 500 * max(0, mastery_rank)
+
+
+def last_reset(now: datetime) -> datetime:
+    """The most recent daily reset (00:00 UTC) at or before ``now``."""
+    return now.astimezone(UTC).replace(hour=0, minute=0, second=0, microsecond=0)
+
+
+def with_inventory_standing(
+    snapshot: Snapshot, inventory: Inventory | None, codex: Codex | None, *, now: datetime | None = None
+) -> tuple[Snapshot, dict]:
+    """Syndicate ranks, standing and daily limits from the newer of the profile and the inventory.
+
+    The inventory comes straight from DE's servers when it is read; the public profile can
+    lag the game (see PROFILE_LAG), so the inventory wins unless the profile was read more
+    than that after it. Daily limits read before the last 00:00 UTC reset are full again.
+    Returns the snapshot to build from and where those figures came from, for the page.
+    """
+    now = now or datetime.now(UTC)
+    p = snapshot.progression
+    inv_at = (inventory.synced_at or inventory.loaded_at) if inventory is not None else None
+    use_inv = (
+        inventory is not None
+        and inventory.affiliations is not None
+        and inventory.daily_left is not None
+        and inv_at >= snapshot.taken_at - PROFILE_LAG
+    )
+    if use_inv:
+        rows = []
+        for a in p.affiliations:
+            if a.tag in inventory.affiliations:
+                title, standing = inventory.affiliations[a.tag]
+                a = a.model_copy(update={"title": title, "standing": standing})
+            rows.append(a)
+        known = {a.tag for a in p.affiliations}
+        rows += [
+            Affiliation(tag=tag, name=_syndicate_name(codex, tag), standing=standing, title=title)
+            for tag, (title, standing) in inventory.affiliations.items()
+            if tag not in known
+        ]
+        daily, read_at, source = dict(inventory.daily_left), inv_at, "inventory"
+    else:
+        rows, daily, read_at, source = (
+            p.affiliations,
+            dict(p.daily_affiliations),
+            snapshot.taken_at,
+            "profile",
+        )
+    reset = last_reset(now)
+    note = None
+    if read_at < reset and daily:
+        cap = daily_standing_cap(p.mastery_rank)
+        daily = dict.fromkeys(daily, cap)
+    elif source == "profile" and read_at < reset + RESET_DOUBT:
+        note = (
+            "Your profile was read soon after the daily reset, and DE's public profile can take more "
+            "than 10 minutes to show the reset. Get inventory from game for the current limits."
+        )
+    info = {"source": source, "read_at": read_at.isoformat(), "reset": reset.isoformat(), "note": note}
+    merged = snapshot.model_copy(
+        update={"progression": p.model_copy(update={"affiliations": rows, "daily_affiliations": daily})}
+    )
+    return merged, info

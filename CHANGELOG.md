@@ -3,7 +3,7 @@
 What changed in each release, newest first. Releases are on
 [GitHub](https://github.com/AES256Afro/OpenWarframe/releases).
 
-## Unreleased
+## 0.33.0
 
 - **One Sync now button, and a line per data source.** The six buttons at the bottom of the
   sidebar are now one **Sync now** button with three lines under it: Profile, Inventory and Game

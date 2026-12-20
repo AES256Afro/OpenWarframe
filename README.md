@@ -53,6 +53,8 @@ The screenshots below show a real account (MR 25, PC) in OpenWarframe 0.32, take
    click **Find my account in the game** with Warframe running, or type your account ID. The
    welcome screen explains how to find it.
 
+![The sidebar when a newer version is out](docs/screenshots/update.png)
+
 Prefer no installer? The same release has `OpenWarframe-<version>-windows.zip` to unzip and run
 anywhere. Or install from source with one line in PowerShell, which gives you an `openwarframe`
 command and a desktop icon; running it again updates the app:

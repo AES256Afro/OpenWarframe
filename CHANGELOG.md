@@ -3,7 +3,7 @@
 What changed in each release, newest first. Releases are on
 [GitHub](https://github.com/AES256Afro/OpenWarframe/releases).
 
-## Unreleased
+## 0.32.1
 
 - **No more "blueprints newer than the game data" for Helminth abilities.** The inventory keeps
   every Helminth ability (Helminth's own and each one subsumed) in its blueprint list, and some

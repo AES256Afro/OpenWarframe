@@ -40,6 +40,7 @@ LIVE_MAX_AGE = 45  # seconds the Live tab's answer is reused (sooner when EE.log
 GZIP_MIN = 1024  # smaller responses are sent as they are
 MAX_NAME_IDS = 500  # /api/names answers at most this many ids per request
 PROFILE_REFRESH_HOURS = 24  # the profile is fetched again on open once it is this old
+GAME_RUNNING_MAX_AGE = 20  # seconds the "is Warframe running" answer is reused
 RELEASES_API = "https://api.github.com/repos/AES256Afro/OpenWarframe/releases/latest"
 MAX_BODY = 64 << 20
 SERVER_SETTINGS = (
@@ -80,6 +81,7 @@ class AppState:
         self.last_ping = time.monotonic()
         self.prices: dict[str, dict] = {}  # id -> price, with "_at" (time.time()) for expiry
         self.codex_warning: str | None = None
+        self._game_running: tuple[float, bool] = (float("-inf"), False)
         self.update_info: dict | None = None
         self.release: dict | None = None  # the newest GitHub release, for the in-app update
         self.updating = False
@@ -776,6 +778,22 @@ class AppState:
             return self.sync()
         return self.build(force=True)
 
+    def game_running(self) -> bool | None:
+        """Whether Warframe is running here, or None where the inventory reader can't work.
+
+        The page asks every 30 seconds; the answer is kept for 20 so several open windows
+        do not each start a process listing.
+        """
+        from ..sources.account import session
+
+        if not (session.SUPPORTED and (self.settings.platform or "pc") == "pc"):
+            return None
+        at, value = self._game_running
+        if time.monotonic() - at > GAME_RUNNING_MAX_AGE:
+            value = session.find_game_pid() is not None
+            self._game_running = (time.monotonic(), value)
+        return value
+
     def _has_snapshot(self) -> bool:
         d = self.settings.snapshots_dir
         return d.exists() and any(d.glob("*.json"))
@@ -1266,7 +1284,7 @@ def make_handler(state: AppState):
             elif self.path == "/api/update":
                 self._json(state.check_for_update())
             elif self.path == "/api/version":
-                self._json({"version": repr(state._fingerprint())})
+                self._json({"version": repr(state._fingerprint()), "game_running": state.game_running()})
             elif self.path == "/api/ping":
                 self._json({"ok": True})
             elif urlsplit(self.path).path == "/api/howto":

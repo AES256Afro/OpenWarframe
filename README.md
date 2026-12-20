@@ -73,7 +73,7 @@ download, antivirus warnings and uninstalling.
 Download `OpenWarframe-<version>-macos.zip` from the same release, unzip it and drag
 **OpenWarframe.app** to Applications. It is not notarized, so the first time macOS blocks it: open
 **System Settings > Privacy & Security** and click **Open Anyway**. Reading the inventory from the
-running game is Windows only; on a Mac use **Load inventory file**. The reward helper uses Apple's
+running game is Windows only; on a Mac use **Load inventory file** (in the **…** menu beside **Sync now**). The reward helper uses Apple's
 text recognition and asks for Screen Recording permission. Details in
 [docs/INSTALL.md](docs/INSTALL.md#installing-openwarframe-on-macos).
 
@@ -281,7 +281,7 @@ they are vaulted, and what else the build needs.
 
 ### Exports
 
-**Export my account** in the app (or `openwarframe export` from the command line) writes your account as JSON, SQLite, CSV, an Excel
+**Export my account** in the app (in the **…** menu beside **Sync now**; or `openwarframe export` from the command line) writes your account as JSON, SQLite, CSV, an Excel
 workbook, an account dashboard (HTML, PDF and Word), and a summary sized for ChatGPT, Claude or
 another AI model. `openwarframe guide mastery` writes a step-by-step plan to mastery rank 30 that
 covers every remaining rank test.

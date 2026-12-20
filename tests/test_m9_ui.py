@@ -77,10 +77,7 @@ def test_long_lists_say_they_are_cut_and_use_one_handler():
 
 
 def test_setup_screen_hides_controls_that_need_an_account():
-    assert (
-        'var SETUP_HIDE=["q","csv","refresh","grab","loadinv","export","updatedata","filters","fbar"]'
-        in SCRIPT
-    )
+    assert 'var SETUP_HIDE=["q","csv","datab","filters","fbar"]' in SCRIPT
     body = SCRIPT.split("function renderSetup(d){", 1)[1]
     assert body.lstrip().startswith("setupMode(true);")
     assert "setupMode(false);" in SCRIPT.split("function load(data){", 1)[1].split("function ", 1)[0]

@@ -48,7 +48,7 @@ function renderAllNow(){
 }
 // The row hint only where there is a table to click (not Earnings, Reward helper, Finish an item, Focus, Overview).
 function footer(rows, isTable){
-  $("foot").innerHTML=(rows?'<span>'+rows.length+' shown</span>':'')+'<span>Profile '+new Date(DATA.meta.snapshot).toLocaleString()+'</span><span>'+(DATA.meta.inventory?"Inventory loaded "+new Date(DATA.meta.inventory.loaded).toLocaleString():"No inventory loaded")+'</span>'
+  $("foot").innerHTML=(rows?'<span>'+rows.length+' shown</span>':'')+'<span title="'+esc(new Date(DATA.meta.snapshot).toLocaleString())+'">Profile '+ago(DATA.meta.profile_checked||DATA.meta.snapshot)+'</span><span'+(DATA.meta.inventory?' title="'+esc(new Date(DATA.meta.inventory.loaded).toLocaleString())+'">Inventory '+ago(DATA.meta.inventory.loaded):'>No inventory loaded')+'</span>'
     +(isTable?'<span>Click a row for details. Click a column to sort.</span>':'')
     +'<span class="fan">Fan project, not affiliated with Digital Extremes. Warframe is a trademark of Digital Extremes Ltd.</span>';
 }
@@ -64,9 +64,7 @@ function load(data){
   }
   DATA=data;
   setupMode(false);
-  $("grab").hidden=!caps().grab;
-  // the gold button is for the one thing to do next: loading the inventory, until it is loaded
-  $("grab").classList.toggle("primary", !data.meta.inventory);
+  renderSources();
   $("who").innerHTML='<b>'+esc((data.meta.player||"Your account").replace(/[-]/g,""))+'</b><br>MR '+data.meta.mr+' · '+esc((data.meta.platform||"").toUpperCase());
   renderAll();
 }
@@ -86,7 +84,7 @@ function checkPrices(){
     }).catch(unreachable);
 }
 // Before there is an account, the controls that need one are hidden; a normal load shows them again.
-var SETUP_HIDE=["q","csv","refresh","grab","loadinv","export","updatedata","filters","fbar"];
+var SETUP_HIDE=["q","csv","datab","filters","fbar"];
 function setupMode(on){
   SETUP_HIDE.forEach(function(id){ var el=$(id); if(el) el.hidden=on; });
   ["fresh","notice"].forEach(function(c){ var el=document.querySelector("."+c); if(el&&on) el.remove(); });

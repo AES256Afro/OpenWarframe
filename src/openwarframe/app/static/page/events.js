@@ -41,24 +41,26 @@ $("q").oninput=function(){
     renderAll();
   }, 150);
 };
-$("refresh").onclick=function(){ whileBusy("refresh", function(){ toast("Fetching your profile…", 20000); return api("/api/sync",{method:"POST"}); }).then(function(d){
-  // a failed refresh keeps what is on screen: only the very first load has nothing to keep
-  if(d.error&&!d.setup&&DATA&&!DATA.error){ toast(d.error, 10000); return; }
-  load(d); toast(d.error?d.error:(d.meta&&d.meta.sync_note)||"Profile refreshed", d.meta&&d.meta.sync_note?12000:undefined); }).catch(unreachable); };
-$("loadinv").onclick=function(){ $("invfile").click(); };
-$("export").onclick=exportAccount;
+$("refresh").onclick=refreshProfile;
+$("syncnow").onclick=syncNow;
+$("loadinv").onclick=function(){ closeMore(); $("invfile").click(); };
+$("export").onclick=function(){ closeMore(true); exportAccount(); };
 $("updatedata").onclick=updateGameData;
-function grab(accept){
-  whileBusy("grab", function(){ toast("Reading the game session and downloading your inventory…", 60000);
-    return api("/api/inventory/grab",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({accept:accept===true})}); })
-    .then(function(d){
-      if(d.needs_consent){ hideToast(); $("risktext").textContent=d.risk; $("consent").showModal(); return; }
-      if(d.error){ toast(d.error,10000); return; }
-      load(d); toast("Inventory loaded from the game");
-    }).catch(unreachable);
-}
-$("grab").onclick=function(){ grab(false); };
-if(MAC) $("grab").hidden=true;  // until the server says what works here (see load)
+// where the game can't be read (macOS, console accounts) the Inventory line opens the file picker
+$("grab").onclick=function(){ if(caps().grab) grab(false); else $("invfile").click(); };
+// the menu names every action in full, for anyone told to "click Get inventory from game"
+$("m-refresh").onclick=function(){ closeMore(true); refreshProfile(); };
+$("m-grab").onclick=function(){ closeMore(true); grab(false); };
+$("m-updatedata").onclick=function(){ closeMore(true); updateGameData(); };
+$("more").onclick=function(){ if($("moremenu").hidden) openMore(); else closeMore(); };
+$("moremenu").onkeydown=function(e){
+  var it=[].slice.call(this.querySelectorAll(".mi:not([hidden])")), i=it.indexOf(document.activeElement);
+  if(e.key==="Escape"){ e.preventDefault(); e.stopPropagation(); closeMore(true); }
+  else if(e.key==="Tab") closeMore();
+  else { var j={ArrowDown:i+1, ArrowUp:i-1, Home:0, End:it.length-1}[e.key]; if(j==null) return; e.preventDefault(); it[(j+it.length)%it.length].focus(); }
+};
+document.addEventListener("click", function(e){ if(!$("moremenu").hidden&&!e.target.closest("#moremenu, #more")) closeMore(); });
+window.addEventListener("resize", function(){ closeMore(); });
 $("consent-yes").onclick=function(){ $("consent").close(); grab(true); };
 $("consent-no").onclick=function(){ $("consent").close(); };  // Escape closes it too (native dialog)
 function sendInventory(file){
@@ -101,15 +103,17 @@ setInterval(function(){ fetch("/api/ping").catch(function(){}); }, 10000);
 // the world state feeds Live, Focus and the Next bar on every screen: keep it current everywhere
 setInterval(function(){ if(DATA) loadLive(true); }, 60000);
 // Foundry timers and the session countdown move with the clock
-setInterval(function(){ if(DATA&&(VIEW==="foundry"||VIEW==="focus")) renderAll(); sessionTimeCheck(); }, 60000);
+setInterval(function(){ if(DATA&&(VIEW==="foundry"||VIEW==="focus")) renderAll(); sessionTimeCheck(); renderSources(); }, 60000);
 var DATA_VERSION=null;
-setInterval(function(){
+function pollVersion(){
   api("/api/version").then(function(v){
-    if(DATA_VERSION===null){ DATA_VERSION=v.version; return; }
     if(!v||v.error) return;
+    if(v.game_running!==GAME_RUNNING){ GAME_RUNNING=v.game_running; renderSources(); }
+    if(DATA_VERSION===null){ DATA_VERSION=v.version; return; }
     if(v.version!==DATA_VERSION){ DATA_VERSION=v.version; api("/api/data").then(function(d){ if(d.error&&DATA&&!DATA.error) return; load(d); toast("Updated with new profile or inventory data, or the daily reset."); }).catch(function(){}); }
   }).catch(function(){});
-}, 30000);
+}
+pollVersion(); setInterval(pollVersion, 30000);
 try{ VIEW=localStorage.getItem("owf-view")||"focus"; }catch(e){}
 // deep links: http://127.0.0.1:<port>/#relics opens that tab
 // #farm/finish also opens a sub-tab (What to farm and Live)
@@ -132,9 +136,9 @@ $("keys-close").onclick=function(){ $("keys").close(); };  // Escape closes it t
 var NARROW=window.matchMedia?window.matchMedia("(max-width:1000px)"):null;
 function applyCompact(){ var pick=(PREFS.settings||{}).compact; var on=pick==null?!!(NARROW&&NARROW.matches):!!pick;
   document.body.classList.toggle("compact", on);
-  var b=$("compact"); b.setAttribute("aria-pressed", String(on)); b.querySelector(".ab").innerHTML=on?"&raquo;":"&laquo;"; }
+  $("compact").setAttribute("aria-pressed", String(on)); }
 if(NARROW){ if(NARROW.addEventListener) NARROW.addEventListener("change", applyCompact); else if(NARROW.addListener) NARROW.addListener(applyCompact); }
-$("compact").onclick=function(){ PREFS.settings=PREFS.settings||{}; PREFS.settings.compact=!document.body.classList.contains("compact"); savePrefs(); applyCompact(); };
+$("compact").onclick=function(){ PREFS.settings=PREFS.settings||{}; PREFS.settings.compact=!document.body.classList.contains("compact"); savePrefs(); applyCompact(); closeMore(true); };
 applyCompact();
 $("view").innerHTML='<div class="empty" id="boot">Loading your account…</div>';
 var bootTimer=setInterval(function(){ if(DATA||!$("boot")){ clearInterval(bootTimer); return; } api("/api/status").then(function(s){ var b=$("boot"); if(b&&s.status) b.textContent=s.status; }).catch(function(){}); }, 1500);

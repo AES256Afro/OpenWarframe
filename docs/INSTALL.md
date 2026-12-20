@@ -186,7 +186,7 @@ that folder.
 ### What is different on a Mac
 
 - **Get inventory from game** is Windows only. macOS does not let one app read another app's
-  memory. Load your inventory with **Load inventory file** instead; everything else works the same.
+  memory. Load your inventory with **Load inventory file** (in the **…** menu beside **Sync now**) instead; everything else works the same.
 - **Reward helper** reads the reward names with Apple's own text recognition (Vision). The first
   time it runs, macOS asks for **Screen Recording** permission for OpenWarframe; allow it in
   **System Settings > Privacy & Security > Screen Recording**, then restart the app.

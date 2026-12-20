@@ -56,9 +56,15 @@ def test_offline_after_an_update_keeps_using_the_old_game_data(
 
 
 def test_game_data_date_and_unknown_blueprints_are_reported(codex_path: Path):  # noqa: F811
-    inv = parse_inventory(
-        {**INVENTORY, "Recipes": INVENTORY["Recipes"] + [{"ItemType": "/New/Thing", "ItemCount": 1}]}
-    )
+    extra = [
+        "/New/Thing",
+        # Helminth abilities and Vey Hek's old key sit in Recipes but no game data update adds them
+        "/Lotus/Types/Recipes/AbilityOverrides/RhinoRoarBlueprint",
+        "/Lotus/Types/Recipes/AbilityOverrides/HelminthShieldsBlueprint",
+        "/Lotus/Types/Keys/VeyHekKeyBlueprint",
+    ]
+    recipes = INVENTORY["Recipes"] + [{"ItemType": t, "ItemCount": 1} for t in extra]
+    inv = parse_inventory({**INVENTORY, "Recipes": recipes})
     meta = build_app_data(_report(), Codex(codex_path), inv)["meta"]
     assert meta["unknown_blueprints"] == 1
     assert meta["game_data"]  # when the public export was downloaded

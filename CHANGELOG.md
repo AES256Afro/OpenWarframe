@@ -3,6 +3,14 @@
 What changed in each release, newest first. Releases are on
 [GitHub](https://github.com/AES256Afro/OpenWarframe/releases).
 
+## Unreleased
+
+- **No more "blueprints newer than the game data" for Helminth abilities.** The inventory keeps
+  every Helminth ability (Helminth's own and each one subsumed) in its blueprint list, and some
+  accounts still hold Vey Hek's old key blueprint, which DE's export no longer lists. Focus and
+  Overview counted these as new blueprints and offered **Update game data**, which could never
+  clear the message. They are no longer counted.
+
 ## 0.32.0
 
 - **Mysteries page for the Fornax Informer.** Warframe's log names every clue pickup by case and

@@ -33,6 +33,12 @@ GROUPS = {
     "K-Drive": "Companions & more",
 }
 
+# The inventory's Recipes also hold every Helminth ability the account has (its own and each
+# one subsumed), and a few old key blueprints DE's export no longer lists. None of them is new
+# content, so updating the game data never makes them known and they must not count as unknown.
+_NOT_NEW_RECIPE_PREFIXES = ("/Lotus/Types/Recipes/AbilityOverrides/",)
+_NOT_NEW_RECIPES = frozenset({"/Lotus/Types/Keys/VeyHekKeyBlueprint"})
+
 
 def _access(m, syndicate_ranks: dict[str, int]) -> str:
     """Why a never-leveled item is or isn't reachable right now."""
@@ -257,7 +263,8 @@ def build_app_data(
                 "SELECT result_item, build_price, build_time_s FROM recipe WHERE unique_name = ?", (rid,)
             ).fetchone()
             if not row:
-                unknown_blueprints += 1
+                if rid not in _NOT_NEW_RECIPES and not rid.startswith(_NOT_NEW_RECIPE_PREFIXES):
+                    unknown_blueprints += 1
                 continue
             result, price, seconds = row
             parts = []

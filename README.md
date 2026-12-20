@@ -5,8 +5,8 @@
 OpenWarframe is a free Windows and macOS app for Warframe players. It reads your account and shows what
 you own, what you are missing, and where to get it. You can keep it open next to the game.
 
-The screenshots below show a real account (MR 24, PC). They were taken before the build
-suggestions were added, so the item details look a little different today.
+The screenshots below show a real account (MR 25, PC) in OpenWarframe 0.32, taken in December
+2026. The macOS one is older.
 
 ## What it does
 
@@ -15,7 +15,12 @@ suggestions were added, so the item details look a little different today.
 - Reads your inventory from the running game, if you allow it: relics, blueprints, resources,
   Foundry, mods, credits and platinum.
 - Matches both against the game's item lists, recipes and drop tables.
-- Checks the current fissures, void storms, invasions and Baro Ki'Teer against what you own.
+- Checks the current fissures, void storms, invasions, Baro Ki'Teer, Varzia and the week's Archon
+  Hunt and Circuit picks against what you own.
+- Reads the game's log file for the mission you are in, when the relic reward screen opens, and
+  the Fornax Informer clues you pick up.
+- Calculates mod builds for your weapons and Warframes from the game data and the published damage
+  formulas.
 - Shows all of it in one window, with tables you can sort, filter and export.
 
 ## What you can use it for
@@ -26,6 +31,13 @@ suggestions were added, so the item details look a little different today.
 - Picking a reward on the relic reward screen.
 - Seeing what your spare parts, relics and mods are worth in ducats or platinum.
 - Getting a short list of things to do when you have 15, 30, 60 or 90 minutes.
+- Finding what your account can already do for little effort: unspent intrinsics, finished
+  Foundry items, unused adapters and loose Archon Shards.
+- Planning Fornax Alliance and Cleaving Glaive ranks on Tau: what to turn in today and what to farm
+  once the daily limit is reached.
+- Seeing which Fornax Informer clues you are still missing and where they can be.
+- Building a loadout slot by slot, or letting the app suggest mods for a goal, and comparing
+  builds.
 - Exporting your account to Excel, PDF, Word, CSV, JSON or SQLite.
 
 ## Download
@@ -40,6 +52,8 @@ suggestions were added, so the item details look a little different today.
 3. On first start the app downloads the game's item and drop data (about a minute). Then either
    click **Find my account in the game** with Warframe running, or type your account ID. The
    welcome screen explains how to find it.
+
+![The sidebar when a newer version is out](docs/screenshots/update.png)
 
 Prefer no installer? The same release has `OpenWarframe-<version>-windows.zip` to unzip and run
 anywhere. Or install from source with one line in PowerShell, which gives you an `openwarframe`
@@ -118,6 +132,8 @@ finished, uncleared junctions and Tau nodes, weekly rewards your quests have ope
 with a vendor that takes them, and the Founder exclusives on your account. Each card says where
 to go and how much mastery it gives.
 
+![Easy wins](docs/screenshots/wins.png)
+
 ### Tau
 
 **Tonight on Tau**, at the top, is a goal picker: Best mix, Max Fornax Alliance, Max Cleaving
@@ -143,6 +159,8 @@ lists the Warframes, weapons, mods, arcanes and Primes with what you own, the be
 each part, vendor costs, and warframe.market prices on request. Drop chances come from DE's drop
 tables; vendor prices and rank costs come from `kb/tau/tau.yaml`, which links its sources.
 
+![Tonight on Tau](docs/screenshots/tau.png)
+
 ### Mysteries
 
 The three Fornax Informer cases. Every clue you pick up is read from the game's log as it happens,
@@ -152,6 +170,8 @@ hub and its Nightwalk with the clues still to find, the guides' spots with what 
 says, where you are now and what can be found there, the accusation lock until the daily reset,
 and the answer behind a spoiler. Clues picked up while OpenWarframe was not reading the log can
 be marked by hand.
+
+![Mysteries](docs/screenshots/mysteries.png)
 
 ### Live
 
@@ -164,6 +184,10 @@ Prime gear you haven't mastered and the relics holding parts you need first.
 ![Live fissures](docs/screenshots/live.png)
 
 ![Invasions](docs/screenshots/invasions.png)
+
+![This week](docs/screenshots/weekly.png)
+
+![Varzia](docs/screenshots/varzia.png)
 
 ### Reward helper
 
@@ -189,6 +213,8 @@ against the enemy you pick, calculated from the game data and the current damage
 only your mods if you like. Open a Warframe to get one balanced for the abilities you use.
 [docs/BUILDS.md](docs/BUILDS.md) explains what both count and what they don't yet.
 
+![Suggested build for Rubico Prime against Steel Path enemies](docs/screenshots/build.png)
+
 ### Build workbench
 
 Theorycraft a whole loadout: pick a Warframe you own and its primary, secondary and melee, then
@@ -202,6 +228,8 @@ the numbers behind each one. **Suggest for this goal** fills a build from scratc
 slots** keeps what you placed. Save, name, duplicate and delete builds, compare up to three side
 by side, and share one as text that another player can import. Each goal lists what it can't
 judge. [docs/BUILDS.md](docs/BUILDS.md#build-workbench) has the weights.
+
+![Build workbench: Saryn Prime suggested for Steel Path survival](docs/screenshots/workbench.png)
 
 ### Relics
 
@@ -242,6 +270,14 @@ Every mod and arcane you own, with counts, spares, best rank and market price.
 Items you cannot get right now, and why: mastery rank, syndicate standing, vaulted, or event only.
 
 ![Can't get yet](docs/screenshots/locked.png)
+
+### All items
+
+Every masterable item in one list. Open one to see how to get it and each of its parts: every
+relic that holds them with the chance at each refinement, which of those relics you own, whether
+they are vaulted, and what else the build needs.
+
+![How to get Hydroid Prime](docs/screenshots/item-howto.png)
 
 ### Exports
 

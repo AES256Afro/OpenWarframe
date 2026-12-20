@@ -3,6 +3,22 @@
 What changed in each release, newest first. Releases are on
 [GitHub](https://github.com/AES256Afro/OpenWarframe/releases).
 
+## Unreleased
+
+- **One Sync now button, and a line per data source.** The six buttons at the bottom of the
+  sidebar are now one **Sync now** button with three lines under it: Profile, Inventory and Game
+  data, each showing how old it is ("34 min ago", "today"). Sync now refreshes the profile, reads
+  the inventory when Warframe is running, and updates game data older than a week, then says what
+  it did. Clicking a line refreshes only that source, and its tooltip says when it refreshes by
+  itself. A dot shows whether Warframe is running. The inventory is still read only when you click.
+- **The rest moved to a "…" menu.** Load inventory file, Export my account and Narrow sidebar are
+  in the menu beside Sync now, with the three refresh actions under their full names.
+- **The sync block no longer scrolls away.** The view list scrolls by itself, so the block stays
+  at the bottom of the sidebar on any window height. Before, it sat below the fold at 1080p.
+- **Views are grouped** under Plan, Right now, Gear, Inventory, Trade and Reference. Mods & arcanes
+  moved up beside the other inventory views.
+- **The footer shows ages** ("Profile 34 min ago") with the exact time in the tooltip.
+
 ## 0.32.1
 
 - **No more "blueprints newer than the game data" for Helminth abilities.** The inventory keeps

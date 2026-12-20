@@ -124,12 +124,14 @@ var VIEWS=[
   {id:"blueprints", label:"Blueprints", ab:"BPs"},
   {id:"foundry", label:"Foundry", ab:"Fndry"},
   {id:"resources", label:"Resources", ab:"Res"},
+  {id:"mods", label:"Mods & arcanes", ab:"Mods"},
   {id:"earn", label:"Earnings", ab:"Earn"},
   {id:"sell", label:"Sell list", ab:"Sell"},
-  {id:"mods", label:"Mods & arcanes", ab:"Mods"},
   {id:"locked", label:"Can't get yet", ab:"Lock"},
   {id:"all", label:"All items", ab:"All"}
 ];
+// A heading goes above the view that starts each section of the sidebar.
+var SECTIONS={focus:"Plan", live:"Right now", Warframes:"Gear", relics:"Inventory", earn:"Trade", locked:"Reference"};
 
 function pill(state){
   var cls={"Mastered":"p-mastered","Owned, mastered":"p-mastered","Leveling":"p-leveling","Owned, not mastered":"p-leveling","Mastered, not owned":"p-violet","Never leveled":"p-never","Not owned":"p-never"}[state]||"p-never";

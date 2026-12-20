@@ -190,7 +190,7 @@ def test_a_failed_game_data_update_keeps_the_data():
         in PAGE
     )
     upd = PAGE[PAGE.index("function updateGameData") : PAGE.index("function exportAccount")]
-    assert "d._failed" in upd and "toast(gameDataFailed(" in upd
+    assert "d._failed" in upd and "var why=gameDataFailed(d.error);" in upd and "toast(why, 15000)" in upd
     # raw exception text is never passed on
     assert "function plainMsg" in PAGE
 

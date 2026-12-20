@@ -357,3 +357,49 @@ def test_refreshing_an_unchanged_profile_says_why(
         assert "10 minutes" in out["meta"]["sync_note"]
         assert "sync_note" not in shared["meta"]  # the cached data is not changed
     assert "d.meta.sync_note" in PAGE and "function tauSource" in PAGE and "standing_from" in PAGE
+
+
+def test_game_running_is_asked_at_most_every_few_seconds(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    from openwarframe.sources.account import session
+
+    calls = []
+    monkeypatch.setattr(session, "SUPPORTED", True)
+    monkeypatch.setattr(session, "find_game_pid", lambda: calls.append(1) or 4242)
+    state = AppState(Settings(home=tmp_path, platform="pc"))
+    assert state.game_running() is True and state.game_running() is True
+    assert len(calls) == 1  # the second answer came from the one kept
+    state._game_running = (time.monotonic() - server_mod.GAME_RUNNING_MAX_AGE - 1, True)
+    monkeypatch.setattr(session, "find_game_pid", lambda: None)
+    assert state.game_running() is False
+
+
+@pytest.mark.parametrize(("supported", "platform"), [(False, "pc"), (True, "ps")])
+def test_game_running_is_unknown_where_the_game_cannot_be_read(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, supported: bool, platform: str
+):
+    from openwarframe.sources.account import session
+
+    monkeypatch.setattr(session, "SUPPORTED", supported)
+    monkeypatch.setattr(session, "find_game_pid", lambda: pytest.fail("no process listing here"))
+    assert AppState(Settings(home=tmp_path, platform=platform)).game_running() is None
+
+
+def test_sidebar_has_one_sync_button_and_a_line_per_source():
+    # the three sources keep their ids and busy keys; each line carries its age
+    for key, age in (("refresh", "age-profile"), ("grab", "age-inventory"), ("updatedata", "age-gamedata")):
+        assert f'class="src" id="{key}" type="button" data-busy="{key}"' in PAGE
+        assert f'id="{age}"' in PAGE
+    assert 'id="syncnow" type="button" data-busy="syncnow"' in PAGE
+    assert "function syncNow()" in PAGE and "refreshProfile(true).then(add)" in PAGE
+    # the inventory is read only when the game is there, and game data only when it is old
+    assert "if(caps().grab&&GAME_RUNNING) return grab(false, true).then(add);" in PAGE
+    assert "d>GAME_DATA_SYNC_DAYS) return updateGameData(true).then(add);" in PAGE
+    # the rarely used actions live in a menu that works from the keyboard
+    assert 'id="more" type="button" aria-haspopup="menu" aria-expanded="false"' in PAGE
+    for item in ("loadinv", "export", "compact"):
+        assert f'class="mi" id="{item}" type="button" role="menuitem"' in PAGE
+    assert 'if(e.key==="Escape"){ e.preventDefault(); e.stopPropagation(); closeMore(true); }' in PAGE
+    # the views scroll by themselves under section headings, so the data block stays in sight
+    assert "#tabs{flex:1 1 auto; min-height:0; overflow:auto;" in PAGE
+    assert 'var SECTIONS={focus:"Plan", live:"Right now", Warframes:"Gear"' in PAGE
+    assert '$("tabs").scrollTop=top;' in PAGE

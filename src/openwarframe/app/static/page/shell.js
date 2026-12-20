@@ -23,10 +23,15 @@ function counts(){
 function renderTabs(){
   var c=counts();
   $("tabs").setAttribute("aria-orientation","vertical");
+  var top=$("tabs").scrollTop;  // the list scrolls by itself: redrawing must not jump it back up
   $("tabs").innerHTML=VIEWS.map(function(v){ var on=VIEW===v.id, n=c[v.id];
+    var head=SECTIONS[v.id]?'<div class="sec" role="presentation">'+esc(SECTIONS[v.id])+'</div>':'';
     var name=v.label+(n!=null&&n!==''?', '+n:'');  // the full name stays when the sidebar is narrow
-    return '<button class="tab" role="tab" type="button" data-v="'+v.id+'" aria-selected="'+on+'" aria-controls="view" tabindex="'+(on?0:-1)+'"'
+    return head+'<button class="tab" role="tab" type="button" data-v="'+v.id+'" aria-selected="'+on+'" aria-controls="view" tabindex="'+(on?0:-1)+'"'
       +' aria-label="'+esc(name)+'" title="'+esc(name)+'"><span class="lbl">'+esc(v.label)+'</span><span class="ab" aria-hidden="true">'+esc(v.ab||v.label.charAt(0))+'</span><span class="n" aria-hidden="true">'+(n==null?'':n)+'</span></button>'; }).join("");
+  $("tabs").scrollTop=top;
+  var cur=$("tabs").querySelector('[aria-selected="true"]'), box=$("tabs").getBoundingClientRect(), at=cur&&cur.getBoundingClientRect();
+  if(at&&box.height&&(at.top<box.top||at.bottom>box.bottom)) cur.scrollIntoView({block:"nearest"});
   var tabs=[].slice.call($("tabs").querySelectorAll(".tab"));
   var open=function(b){ openView(b.dataset.v); };
   tabs.forEach(function(b,i){
@@ -64,12 +69,86 @@ function renderFreshness(){
 // it is a plain sentence (not raw exception text).
 var GAME_DATA_FAILED="Could not download game data. Your current data is unchanged. Check your connection and try again.";
 function gameDataFailed(err){ var why=plainMsg(err); return GAME_DATA_FAILED+(why?" "+why:""); }
-function updateGameData(){
+// Each of the three actions resolves to a short line for Sync now's summary (null when it
+// stopped to ask something); on their own they show the same line as a toast.
+function updateGameData(quiet){
   return whileBusy("updatedata", function(){ toast("Updating the game data. This takes about a minute…", 120000); return api("/api/codex/update",{method:"POST"}); })
     .then(function(d){
-      if(d._failed||(d.error&&DATA&&!DATA.error)){ toast(gameDataFailed(d.error), 15000); return; }
-      load(d); toast(d.error?d.error:"Game data updated.");
-    }).catch(unreachable);
+      if(d._failed||(d.error&&DATA&&!DATA.error)){ var why=gameDataFailed(d.error); if(quiet!==true) toast(why, 15000); return why; }
+      load(d); var msg=d.error?d.error:"Game data updated."; if(quiet!==true) toast(msg); return msg;
+    }, function(){ unreachable(); return null; });
+}
+function refreshProfile(quiet){
+  return whileBusy("refresh", function(){ toast("Fetching your profile…", 20000); return api("/api/sync",{method:"POST"}); }).then(function(d){
+    // a failed refresh keeps what is on screen: only the very first load has nothing to keep
+    if(d.error&&!d.setup&&DATA&&!DATA.error){ if(quiet!==true) toast(d.error, 10000); return d.error; }
+    load(d); var note=d.meta&&d.meta.sync_note, msg=d.error?d.error:note||"Profile refreshed.";
+    if(quiet!==true) toast(msg, note?12000:undefined); return msg; }, function(){ unreachable(); return null; });
+}
+function grab(accept, quiet){
+  return whileBusy("grab", function(){ toast("Reading the game session and downloading your inventory…", 60000);
+    return api("/api/inventory/grab",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({accept:accept===true})}); })
+    .then(function(d){
+      if(d.needs_consent){ hideToast(); $("risktext").textContent=d.risk; $("consent").showModal(); return null; }
+      if(d.error){ if(quiet!==true) toast(d.error,10000); return d.error; }
+      load(d); if(quiet!==true) toast("Inventory loaded from the game"); return "Inventory loaded from the game.";
+    }, function(){ unreachable(); return null; });
+}
+// ---- the data block: one button for everything, and a line per source that says how old it is
+var GAME_RUNNING=null, GAME_DATA_SYNC_DAYS=7;
+function ago(iso){
+  var t=Date.parse(iso); if(!iso||isNaN(t)) return "";
+  var m=Math.max(0, Math.floor((Date.now()-t)/60000));
+  if(m<1) return "just now"; if(m<60) return m+" min ago";
+  var h=Math.floor(m/60); if(h<24) return h+" h ago";
+  var d=Math.floor(h/24); return d===1?"yesterday":d+" days ago";
+}
+function daysOld(iso){ var t=Date.parse(iso); return !iso||isNaN(t)?null:Math.floor((Date.now()-t)/86400000); }
+// the game data carries a date, not a time: count whole days
+function dataAge(iso){ var d=daysOld(iso); return d==null?"":d<1?"today":d===1?"yesterday":d+" days ago"; }
+function renderSources(){
+  if(!DATA||!DATA.meta) return;
+  var m=DATA.meta, can=caps().grab;
+  var set=function(id, age, text, warn, tip){ var b=$(id), a=$(age); a.textContent=text; a.classList.toggle("warn", !!warn); b.title=tip;
+    b.setAttribute("aria-label", b.querySelector(".lbl").textContent+", "+text+". "+tip); };
+  var pAt=m.profile_checked||m.snapshot, pd=daysOld(pAt);
+  set("refresh","age-profile", ago(pAt)||"never", pd!=null&&pd>7,
+    "Refresh profile. It also refreshes by itself when you open the app after more than a day. Warframe updates the public profile about every 10 minutes.");
+  var inv=m.inventory, idays=inv?daysOld(inv.loaded):null;
+  set("grab","age-inventory", inv?ago(inv.loaded):"not loaded", !inv||idays>1,
+    can?"Get inventory from game. It never refreshes by itself: Warframe has to be running, and you start each read.":"Load an inventory file. Reading it from the game works on Windows with a PC account.");
+  var gd=daysOld(m.game_data);
+  set("updatedata","age-gamedata", dataAge(m.game_data)||"unknown", gd!=null&&gd>14,
+    "Update game data. Sync now also does it when the data is more than "+GAME_DATA_SYNC_DAYS+" days old. It takes about a minute.");
+  $("m-grab").hidden=!can;
+  var dot=$("gamedot"); dot.hidden=GAME_RUNNING==null||!can;
+  dot.classList.toggle("on", GAME_RUNNING===true);
+  dot.textContent=GAME_RUNNING?"Warframe is running":"Warframe is not running";
+}
+// Profile, then the inventory when the game is there to read it from, then old game data.
+// A step that fails is named in the summary and the rest still runs.
+function syncNow(){
+  // a step already running would never hand back its result, so wait for it instead
+  if(BUSY.refresh||BUSY.grab||BUSY.updatedata){ toast("Still working on the last request."); return; }
+  return whileBusy("syncnow", function(){
+    var said=[];
+    var add=function(x){ if(x) said.push(x); };
+    return refreshProfile(true).then(add)
+      .then(function(){ if(caps().grab&&GAME_RUNNING) return grab(false, true).then(add);
+        if(caps().grab) said.push("Inventory not read: Warframe is not running."); })
+      .then(function(){ var d=DATA&&DATA.meta?daysOld(DATA.meta.game_data):null; if(d!=null&&d>GAME_DATA_SYNC_DAYS) return updateGameData(true).then(add); })
+      .then(function(){ if($("consent").open) return; if(said.length) toast(said.join(" "), 12000); });
+  });
+}
+function closeMore(focus){ var m=$("moremenu"); if(m.hidden) return; m.hidden=true; $("more").setAttribute("aria-expanded","false"); if(focus) $("more").focus(); }
+function openMore(){
+  var m=$("moremenu"), r=$("more").getBoundingClientRect();
+  m.hidden=false; $("more").setAttribute("aria-expanded","true");
+  // above the button; beside it when the sidebar is narrow, where above would cover Sync now
+  var side=document.body.classList.contains("compact")&&r.right+m.offsetWidth+14<window.innerWidth;
+  m.style.left=(side?r.right+6:Math.max(8, Math.min(r.left, window.innerWidth-m.offsetWidth-8)))+"px";
+  m.style.top=Math.max(8, side?r.bottom-m.offsetHeight:r.top-m.offsetHeight-6)+"px";
+  m.querySelector(".mi").focus();
 }
 function exportAccount(){
   whileBusy("export", function(){ toast("Writing your workbook, dashboard and guide…", 120000);

@@ -38,11 +38,13 @@ NOW = datetime(2026, 12, 26, 6, 0, tzinfo=UTC)
 
 
 class Fake:
-    """Answers from ``routes``: path -> a JSON value, (status, value), or a list of raw lines."""
+    """Answers from ``routes``: path -> a JSON value, (status, value) or (status, value, headers), a
+    list of raw lines, or a function that takes the request's body and returns one of those."""
 
     def __init__(self, routes: dict) -> None:
         self.routes = routes
         self.asked: list[tuple[str, dict]] = []  # POSTs: (path, body)
+        self.heads: list[tuple[str, dict]] = []  # every request: (path with query, headers)
         self.gap = 0.0  # seconds before each line of a stream
         self.closed_early = threading.Event()
         fake = self
@@ -51,8 +53,11 @@ class Fake:
             def log_message(self, *a):
                 pass
 
-            def _answer(self):
+            def _answer(self, body=None):
+                fake.heads.append((self.path, {k.lower(): v for k, v in self.headers.items()}))
                 got = fake.routes.get(self.path.split("?", 1)[0], (404, {}))
+                if callable(got):
+                    got = got(body)
                 if isinstance(got, list):
                     self.send_response(200)
                     self.end_headers()
@@ -63,10 +68,12 @@ class Fake:
                     except OSError:
                         fake.closed_early.set()
                     return
-                code, value = got if isinstance(got, tuple) else (200, got)
+                code, value, *more = got if isinstance(got, tuple) else (200, got)
                 body = value.encode() if isinstance(value, str) else json.dumps(value).encode()
                 self.send_response(code)
                 self.send_header("Content-Length", str(len(body)))
+                for name, text in (more[0] if more else {}).items():
+                    self.send_header(name, text)
                 self.end_headers()
                 self.wfile.write(body)
 
@@ -75,7 +82,7 @@ class Fake:
             def do_POST(self):  # noqa: N802
                 raw = self.rfile.read(int(self.headers.get("Content-Length") or 0))
                 fake.asked.append((self.path, json.loads(raw or b"{}")))
-                self._answer()
+                self._answer(fake.asked[-1][1])
 
         self.http = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
         self.http.daemon_threads = True

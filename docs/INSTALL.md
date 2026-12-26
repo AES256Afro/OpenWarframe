@@ -34,7 +34,9 @@ replaces the old version in place; your Start menu entry, shortcuts and data sta
 **Uninstalling:** **Settings > Apps > Installed apps**, find **OpenWarframe**, **Uninstall**. This
 removes the program and its shortcuts. Your data (`%LOCALAPPDATA%\OpenWarframe`: goals,
 settings, snapshots, logs) is kept, so a reinstall picks up where you left off; delete that
-folder yourself if you want it gone.
+folder yourself if you want it gone. API keys you saved in Ask are kept too, in Windows: remove them
+in Ask first, or open **Credential Manager** from the Start menu, **Windows Credentials**, and remove
+the entries that start with `OpenWarframe:`.
 
 **Command line:** the CLI is installed as
 `%LOCALAPPDATA%\Programs\OpenWarframe\openwarframe-cli.exe` (not on PATH). For example, in
@@ -82,7 +84,8 @@ changes when a new version ships. The copy in the repository
 works, but follows `main` as it changes.
 
 To uninstall: `uv tool uninstall openwarframe` and delete the desktop shortcut. Your data lives in
-`%LOCALAPPDATA%\OpenWarframe`; delete that folder too if you want it gone.
+`%LOCALAPPDATA%\OpenWarframe`; delete that folder too if you want it gone. API keys saved in Ask are
+in Windows Credential Manager (see Uninstalling under option 1).
 
 ## Option 3: standalone zip (no install)
 
@@ -105,7 +108,8 @@ For a portable copy, for example on a USB stick or in a folder you choose.
 Keep the whole folder together; the `.exe` files need the `_internal` folder next to them. To make a
 desktop icon, right-click `OpenWarframe.exe`, **Send to**, **Desktop (create shortcut)**.
 
-To uninstall, delete the folder (and `%LOCALAPPDATA%\OpenWarframe` if you want your data gone).
+To uninstall, delete the folder (and `%LOCALAPPDATA%\OpenWarframe` if you want your data gone). API keys
+saved in Ask are in Windows Credential Manager (see Uninstalling under option 1).
 
 ## Updating
 
@@ -181,7 +185,8 @@ Or run it from source with [uv](https://docs.astral.sh/uv/): `uv sync --all-grou
 
 The command-line tool is inside the app: `/Applications/OpenWarframe.app/Contents/MacOS/openwarframe-cli`.
 Your data lives in `~/Library/Application Support/OpenWarframe`. To uninstall, delete the app and
-that folder.
+that folder. API keys saved in Ask are in your Keychain: remove them in Ask first, or open **Keychain
+Access** and delete the items that start with `OpenWarframe:`.
 
 ### What is different on a Mac
 

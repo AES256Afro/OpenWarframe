@@ -177,8 +177,11 @@ be marked by hand.
 ### Ask
 
 Type a question about your account ("What should I farm tonight?", "How do I get Wisp Prime?") and
-a language model running on your own computer answers it. There is no key or account to set up. The
-app finds the model you have loaded in one of these programs:
+a language model answers it: one running on your own computer, or a cloud model if you add your own
+API key.
+
+**On your own computer:** free, and there is no key or account to set up. The app finds the model
+you have loaded in one of these programs:
 
 - [LM Studio](https://lmstudio.ai/download): download a model in its Discover tab, load it in the
   Chat tab, then turn on **Start server** in the Developer tab.
@@ -202,6 +205,22 @@ game while it answers.
 Some models reason at length before they answer. The app turns that off where LM Studio or Ollama
 allows it, because the facts are already worked out: it cut one answer from 61 to 8 seconds. Models
 that always reason, such as DeepSeek R1, take longer.
+
+**In the cloud (optional):** open **Cloud models** in Ask, choose a service and paste an API key you
+made there. The company charges your account for each answer.
+
+| Service | Make a key | Prices |
+|---|---|---|
+| Anthropic (Claude) | [API keys](https://platform.claude.com/settings/keys) | [prices](https://platform.claude.com/docs/en/about-claude/pricing) |
+| OpenAI (GPT) | [API keys](https://platform.openai.com/api-keys) | [prices](https://openai.com/api/pricing/) |
+| Google (Gemini) | [API keys](https://aistudio.google.com/apikey) | [prices](https://aistudio.google.com/docs/pricing), with a free tier |
+| OpenRouter (many companies) | [API keys](https://openrouter.ai/settings/keys) | [prices](https://openrouter.ai/models), shown in the model list |
+
+The app checks the key and then keeps it in Windows Credential Manager or the macOS Keychain, not in
+its own files or backups. A cloud model answers only while you have it selected in the **Model**
+list: when your local model is not loaded, the app says so and sends nothing to the cloud. Each
+answer shows how many tokens were sent and written. With Claude, a question its safety filter
+declines is passed to another Claude model, and the answer says so.
 
 ### Live
 
@@ -344,11 +363,19 @@ Your data is saved in `%LOCALAPPDATA%\OpenWarframe` on Windows and
 - The app sends requests to Digital Extremes, GitHub, drops.warframestat.us and warframe.market.
   Once a day it also asks GitHub whether a newer OpenWarframe is out; turn that off under
   **Comfort** on the Focus screen.
-  Nothing about you is sent anywhere else. There is no account to create and no tracking.
-- Ask sends your question and facts about your account to the model program on your own computer
-  (127.0.0.1) and nowhere else, and only when you ask something. Ollama's cloud models are not
-  used. If you link devices with LM Studio's [LM Link](https://lmstudio.ai/docs/lmlink), LM Studio
-  may run the model on another of your linked devices.
+  Nothing about you is sent anywhere else, unless you choose a cloud model in Ask (below). There
+  is no account to create and no tracking.
+- With a local model, Ask sends your question and facts about your account to the model program on
+  your own computer (127.0.0.1) and nowhere else, and only when you ask something. Ollama's cloud
+  models are not used. If you link devices with LM Studio's
+  [LM Link](https://lmstudio.ai/docs/lmlink), LM Studio may run the model on another of your linked
+  devices.
+- With a cloud model, which needs your own API key, Ask sends the company you chose your question,
+  the earlier messages in that conversation and the facts shown under the answer (what you own and
+  build, your Mastery Rank, what is open now). Your player name and account ID are not included.
+  What the company does with it is up to its terms: with a free Gemini key, Google
+  [may use it to improve its products, and people may read it](https://aistudio.google.com/docs/terms).
+  While a key is saved, opening Ask also asks that company which models it has.
 - Reading the game's memory only happens when you click **Get inventory from game**, and the app
   asks before the first time. Digital Extremes' terms mention programs that read the game's
   memory, and their policy is that third-party tools are used at your own risk; an account could

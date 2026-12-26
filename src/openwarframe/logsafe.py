@@ -5,7 +5,8 @@ httpx logs every request URL at INFO level, which ``openwarframe -v`` turns on. 
 paste ``-v`` output into bug reports, so the key is masked before any handler sees it.
 
 Account ids (24 hex digits, in ``playerId=``/``accountId=`` or bare) are masked too: they
-are not secret, but they tie a pasted log to a player.
+are not secret, but they tie a pasted log to a player. So are API keys for cloud models, which no
+code here logs on purpose, but which a provider's error message can repeat.
 """
 
 from __future__ import annotations
@@ -15,6 +16,8 @@ import re
 
 # nonce=..., "nonce": "...", 'nonce': 123, and the same for the account id parameters
 _SECRET = re.compile(r"""(?i)(\b(?:nonce|playerId|accountId)["']?\s*[=:]\s*["']?)[^&\s"'<>,;)}\]]+""")
+# Anthropic, OpenAI and OpenRouter keys start with sk-, Google's with AIza or AQ.
+_API_KEY = re.compile(r"\b(?:sk-[\w*-]{6,}|AIza[\w-]{10,}|AQ\.[\w-]{10,})|(?i:(?<=bearer )[^\s\"',]+)")
 _HEX_ID = re.compile(r"(?i)\b[0-9a-f]{24}\b")
 MASK = "<hidden>"
 ID_MASK = "<id>"
@@ -22,6 +25,7 @@ ID_MASK = "<id>"
 
 def redact(text: str) -> str:
     text = _SECRET.sub(lambda m: m.group(1) + MASK, text)
+    text = _API_KEY.sub(MASK, text)
     return _HEX_ID.sub(ID_MASK, text)
 
 

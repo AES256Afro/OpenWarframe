@@ -10,6 +10,10 @@ What changed in each release, newest first. Releases are on
   setup. The app picks the facts for each question (what you are missing, where it drops, what is
   open now), the answer appears as it is written, and you can open the exact facts the model was
   given. Your data goes only to the model program on your computer.
+- **Ask with a cloud model, if you want one.** Under **Cloud models** you can add your own API key
+  for Anthropic (Claude), OpenAI (GPT), Google (Gemini) or OpenRouter. The key is kept in Windows
+  Credential Manager or the macOS Keychain, never in the app's files or backups. Nothing goes to a
+  cloud model unless you select one, and the page then says what is sent and to whom.
 - **How to get an item whose relics are all vaulted:** the note now says to crack the ones you have
   first, instead of only pointing to Prime Resurgence and trading.
 - **Narrow browser windows:** the sidebar no longer overlaps the title of the view.

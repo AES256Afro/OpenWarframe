@@ -306,7 +306,15 @@ th.tipoff .tiptext{display:none}
 .ask-in{border-color:var(--field)}
 @media (min-width:821px) and (min-height:700px){ .ask-in{position:sticky; bottom:0} }
 .ask-in textarea{width:100%; resize:vertical; background:var(--bg); color:var(--fg); border:1px solid var(--field); border-radius:8px; padding:8px 10px; font:14px/1.45 var(--body)}
-.ask-in textarea:focus-visible, .ask-facts:focus-visible{outline:2px solid var(--cyan); outline-offset:2px}
+.ask-in textarea:focus-visible, .ask-facts:focus-visible, .ask input:focus-visible{outline:2px solid var(--cyan); outline-offset:2px}
+/* one shrinkable column: the longest name in the model list must not set the page's width */
+.focus.ask, .ask .box{grid-template-columns:minmax(0,1fr)}
+.ask select{max-width:100%}
+.ask-text+p{margin-top:8px}
+.ask details>*+*{margin-top:8px}
+#ask-keys{display:grid; gap:8px}
+#ask-keyform:not([hidden]){display:grid; gap:8px; max-width:75ch}
+#ask-keyform input{width:100%; background:var(--bg); color:var(--fg); border:1px solid var(--field); border-radius:8px; padding:8px 10px; font:14px var(--mono)}
 /* Fornax Informer mysteries: clue matrix and the hub / Nightwalk layout per case */
 .mx-here{margin:0; font-size:15px}
 .mx-wrap{overflow-x:auto}

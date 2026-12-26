@@ -1,7 +1,9 @@
-"""Questions about your account, answered by a language model running on this computer.
+"""Questions about your account, answered by a language model.
 
-``local`` finds a loaded model (LM Studio, Ollama, llama.cpp) and talks to it; ``facts`` picks
-what to tell it about the account. The app's glue is ``app/ask.py``.
+``local`` finds a model loaded on this computer (LM Studio, Ollama, llama.cpp) and talks to it;
+``cloud`` does the same for a provider the player has an API key for, and ``keys`` keeps those keys
+in the system's credential store. ``facts`` picks what to tell the model about the account. The
+app's glue is ``app/ask.py``.
 """
 
 from .facts import Facts, NameIndex, build_facts

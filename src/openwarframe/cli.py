@@ -122,6 +122,12 @@ def selfcheck() -> None:
             problems.append("app page: a part was not filled in")
     except OSError as exc:
         problems.append(f"app page: {exc}")
+    try:  # its system-specific half is loaded only when Ask is opened
+        from .ask import keys
+
+        keys.load("self-check")
+    except Exception as exc:  # noqa: BLE001
+        problems.append(f"API key store: {exc.__cause__ or exc}")
     if problems:
         for p in problems:
             console.print(p, markup=False, style="red")

@@ -1243,6 +1243,16 @@ def make_handler(state: AppState):
                 except Exception as exc:  # noqa: BLE001 - shown on the Ask page
                     log.exception("looking for local models failed")
                     self._json({"error": friendly_error(exc, "look for local models")})
+            elif self.path == "/api/ask/cloud":
+                if not self._origin_ok():
+                    return
+                from .ask import ask_for
+
+                try:
+                    self._json(ask_for(state).cloud.status())
+                except Exception as exc:  # noqa: BLE001 - shown on the Ask page
+                    log.exception("listing cloud models failed")
+                    self._json({"error": friendly_error(exc, "list the cloud models")})
             elif urlsplit(self.path).path == "/api/frame-build":
                 if not self._origin_ok():
                     return
@@ -1366,6 +1376,10 @@ def make_handler(state: AppState):
                     from .ask import ask_for
 
                     self._stream(ask_for(state).answer(body))
+                elif self.path == "/api/ask/key":
+                    from .ask import ask_for
+
+                    self._json(ask_for(state).cloud.change_key(body))
                 elif self.path == "/api/sync":
                     self._json(state.sync())
                 elif self.path == "/api/inventory":

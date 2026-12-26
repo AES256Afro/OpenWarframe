@@ -15,6 +15,10 @@ anything from `logs/` without looking at it first.
 - **The game session key.** Reading the game's session (Windows, opt-in) finds a key that can
   download your inventory. It is used for one request and never saved; logs mask it, along
   with account IDs (in the app's logs, `-v` output and saved reward screens).
+- **API keys for cloud models (Ask, optional).** They are kept in Windows Credential Manager or
+  the macOS Keychain, never in the app's files or backups, and are not sent back to the page.
+  Each goes only to its own provider, over HTTPS and without following redirects; a key that
+  looks like another provider's is refused before it is sent. Logs mask them.
 - **The local app server.** It listens on 127.0.0.1 only, answers only requests addressed to
   it by name (DNS rebinding), checks the Origin of every change, can't be framed, and serves
   a Content-Security-Policy whose scripts need a nonce that changes with every page load.

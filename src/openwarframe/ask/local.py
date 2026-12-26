@@ -31,7 +31,12 @@ TEMPERATURE = 0.3
 
 
 class ChatError(Exception):
-    """The model could not answer. The message is written for the player."""
+    """The model could not answer. The message is written for the player; ``link`` is the
+    (address, text) of the page where they can fix it."""
+
+    def __init__(self, message: str, link: tuple[str, str] | None = None) -> None:
+        super().__init__(message)
+        self.link = link
 
 
 @dataclass(frozen=True)

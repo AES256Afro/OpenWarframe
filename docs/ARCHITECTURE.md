@@ -56,7 +56,7 @@ Principles the code keeps to:
 | `app/` | `server.py` (local HTTP server, 127.0.0.1 only, Host/Origin checks, launch token on changes, CSP with a script nonce), `data.py` (everything the page shows), `farm.py`, `extras.py`, `live.py`, `rewards.py` (reward watcher thread), `hotkey.py` (Windows system-wide key for the reward helper), `updater.py` (in-app update: download from GitHub releases, SHA-256 check, a swap script that rolls back on failure), `window.py` (WebView2/WKWebView window and pop-out), `static/` (the page). |
 | `live/` | Reward helper pieces: `eelog.py` (log events), `clues.py` (Fornax Informer clue pickups, accusations and endings from the same log, kept per account in `clues.json`), `ocr.py` (window lookup, capture, OCR), `match.py` (fuzzy names, squad size, ranking), `reward.py`, `synthetic.py` (drawn test screens), `cli.py`. |
 | `builds/` | Build suggestions for guns and frames (see Builds below). |
-| `ask/` | The Ask view (see Ask below): `local.py` finds loaded models on 127.0.0.1 and streams a chat, `facts.py` picks the account facts for a question. |
+| `ask/` | The Ask view (see Ask below): `local.py` finds loaded models on 127.0.0.1 and streams a chat, `cloud.py` does the same with a provider's API and the player's key, `keys.py` keeps those keys in the system's credential store, `facts.py` picks the account facts for a question. |
 | `cli.py` | The Typer CLI; `main()` turns known failures into a one-line message. |
 
 ## On disk
@@ -144,5 +144,22 @@ Reasoning is turned off for models whose server says it can be (`reasoning_effor
 Studio, which its docs do not list for this endpoint; `think: false` for Ollama). llama.cpp has no
 reliable sign of support, so its models keep their default.
 
-`app/ask.py` joins the two for the page. While the model is silent it sends a line every second, so
+`ask/cloud.py` knows four providers. OpenAI, Gemini and OpenRouter share the OpenAI chat format; Claude
+has its own small reader for the Messages API. Both use httpx, which the app already has, instead of
+the providers' packages. Reasoning is set as low as each model allows, and Claude requests use
+Anthropic's server-side fallback, a beta that hands a question its safety filter declines to another
+Claude model. These settings are optional: when a provider answers 400, the question is sent once more
+without them, so a setting that is withdrawn later does not break the released app. Every request goes
+over HTTPS to a fixed address and redirects are not followed, so a key never reaches another host. A
+question is limited to 32,000 tokens with its answer, whatever the model holds, to limit what it costs.
+
+`ask/keys.py` uses the `keyring` package, but names its Windows Credential Manager and macOS Keychain
+backends itself: keyring's own choice can fall back to plain-text files. There is no third backend, so
+cloud models are not offered when the app runs from source on Linux. Tests replace the store with one
+in memory (`tests/conftest.py`), so they never see a real key.
+
+A cloud model is used only when the question names its id. When a local model was chosen and none is
+loaded, the request fails instead of going to the cloud (`Ask._pick`, and `askModel` on the page).
+
+`app/ask.py` joins them for the page. While the model is silent it sends a line every second, so
 the server notices a closed page or Stop and drops the request, which ends the model's work.

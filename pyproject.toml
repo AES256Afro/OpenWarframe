@@ -30,6 +30,8 @@ dependencies = [
   "pywebview>=6.2 ; sys_platform == 'win32' or sys_platform == 'darwin'",
   "pyobjc-framework-Vision>=10.3 ; sys_platform == 'darwin'",
   "pyobjc-framework-Quartz>=10.3 ; sys_platform == 'darwin'",
+  # the player's own API keys for cloud models (Windows Credential Manager, macOS Keychain)
+  "keyring>=25.7 ; sys_platform == 'win32' or sys_platform == 'darwin'",
 ]
 
 [project.scripts]

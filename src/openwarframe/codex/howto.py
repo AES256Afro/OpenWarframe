@@ -156,8 +156,9 @@ def how_to_get(codex: Codex, uid: str, owned_relics: dict[str, int] | None = Non
         r for p in parts if p["component"] for r in p["sources"] if r["kind"] == "relic"
     ]
     if has_relics and all(r.get("vaulted") for r in all_relics):
+        first = "crack the ones you have first, or " if any(r.get("owned") for r in all_relics) else ""
         notes.append(
-            "Every relic that holds this is vaulted: look for it in Prime Resurgence (Varzia, "
+            f"Every relic that holds this is vaulted: {first}look for it in Prime Resurgence (Varzia, "
             "in Maroo's Bazaar) or trade for it."
         )
     if not notes and recipe and not direct:

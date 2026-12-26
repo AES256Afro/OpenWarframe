@@ -14,7 +14,8 @@ today, what doesn't yet, and how we keep it from slipping.
 - **Screen readers:** the consent prompt is a real modal `<dialog>`; toasts and the reward pick are
   announced through `role="status"` live regions that are always in the page; tabs use the tab
   pattern; long actions say Working… and carry `aria-busy` until they finish; column tips (Best,
-  Score) are read through `aria-describedby` and show while the header has focus.
+  Score) are read through `aria-describedby` and show while the header has focus. In Ask, the end of
+  an answer is announced, not every word as it arrives, and focus stays in the question box.
 - **Text size:** Settings offers 100% to 200% text, with a 13 px minimum for small labels. From
   150% the whole page scrolls (the sidebar and table header stay put), so the table never shrinks
   away. The pop-out window follows the same setting.

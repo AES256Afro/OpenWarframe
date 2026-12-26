@@ -1137,6 +1137,24 @@ def make_handler(state: AppState):
         def _json(self, obj, code: int = 200) -> None:
             self._send(code, json.dumps(obj).encode("utf-8"), "application/json; charset=utf-8")
 
+        def _stream(self, events) -> None:
+            """One JSON object a line, sent as it comes. No length is known, so closing the
+            connection ends it (this server speaks HTTP/1.0)."""
+            self.close_connection = True
+            try:
+                self.send_response(200)
+                self.send_header("Content-Type", "application/x-ndjson; charset=utf-8")
+                self.send_header("Cache-Control", "no-store")
+                for k, v in SECURITY_HEADERS.items():
+                    self.send_header(k, v)
+                self.end_headers()
+                for e in events:
+                    self.wfile.write(json.dumps(e).encode("utf-8") + b"\n")
+            except OSError:
+                log.debug("the page stopped reading %s", self.path)
+            finally:
+                events.close()
+
         def _host_ok(self) -> bool:
             """Only answer requests addressed to this server by name.
 
@@ -1217,6 +1235,14 @@ def make_handler(state: AppState):
                 except Exception as exc:  # noqa: BLE001 - shown on the Mysteries page
                     log.exception("mysteries failed")
                     self._json({"available": False, "error": f"Could not read the clues: {exc}"})
+            elif self.path == "/api/ask":
+                from .ask import ask_for
+
+                try:
+                    self._json(ask_for(state).status())
+                except Exception as exc:  # noqa: BLE001 - shown on the Ask page
+                    log.exception("looking for local models failed")
+                    self._json({"error": friendly_error(exc, "look for local models")})
             elif urlsplit(self.path).path == "/api/frame-build":
                 if not self._origin_ok():
                     return
@@ -1336,6 +1362,10 @@ def make_handler(state: AppState):
                     from .workbench import handle_post as workbench_post
 
                     self._json(workbench_post(state, self.path, body))
+                elif self.path == "/api/ask":
+                    from .ask import ask_for
+
+                    self._stream(ask_for(state).answer(body))
                 elif self.path == "/api/sync":
                     self._json(state.sync())
                 elif self.path == "/api/inventory":

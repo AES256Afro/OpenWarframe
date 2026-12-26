@@ -42,6 +42,7 @@ function renderAllNow(){
   else if(VIEW==="tau"){ rows=renderTau(); $("csv").hidden=true; }
   else if(VIEW==="clues"){ rows=renderClues(); $("csv").hidden=true; }
   else if(VIEW==="wins"){ rows=renderWins(); $("csv").hidden=true; }
+  else if(VIEW==="ask"){ rows=renderAsk(); $("csv").hidden=true; }
   else if(VIEW==="live"){ loadLive(false); rows=renderTable(); table=true; $("view").insertAdjacentHTML("afterbegin", liveHeader()); }
   else { rows=renderTable(); table=true; if(VIEW==="farm") $("view").insertAdjacentHTML("afterbegin", nowCard()); }
   footer(table||rows.length?rows:null, table&&rows.length>0);

@@ -56,6 +56,7 @@ Principles the code keeps to:
 | `app/` | `server.py` (local HTTP server, 127.0.0.1 only, Host/Origin checks, launch token on changes, CSP with a script nonce), `data.py` (everything the page shows), `farm.py`, `extras.py`, `live.py`, `rewards.py` (reward watcher thread), `hotkey.py` (Windows system-wide key for the reward helper), `updater.py` (in-app update: download from GitHub releases, SHA-256 check, a swap script that rolls back on failure), `window.py` (WebView2/WKWebView window and pop-out), `static/` (the page). |
 | `live/` | Reward helper pieces: `eelog.py` (log events), `clues.py` (Fornax Informer clue pickups, accusations and endings from the same log, kept per account in `clues.json`), `ocr.py` (window lookup, capture, OCR), `match.py` (fuzzy names, squad size, ranking), `reward.py`, `synthetic.py` (drawn test screens), `cli.py`. |
 | `builds/` | Build suggestions for guns and frames (see Builds below). |
+| `ask/` | The Ask view (see Ask below): `local.py` finds loaded models on 127.0.0.1 and streams a chat, `facts.py` picks the account facts for a question. |
 | `cli.py` | The Typer CLI; `main()` turns known failures into a one-line message. |
 
 ## On disk
@@ -85,8 +86,8 @@ free 127.0.0.1 port and opens the page in its own window, or in a Chrome/Edge ap
 The page (`app/static/index.html`) is plain JavaScript that calls the server's JSON API.
 `index.html` holds the markup; its style and script are split by area into `app/static/page/`
 (`style.css`, then `core.js`, `views.js`, `filters.js`, `table.js`, `overview.js`, `shell.js`,
-`rewards.js`, `focus.js`, `tau.js`, `wins.js`, `render.js`, `events.js`). The server fills each `//@include` line in
-when it serves the page (`server.page_source()`), so the browser still gets one page with one
+`rewards.js`, `focus.js`, `tau.js`, `wins.js`, `ask.js`, `render.js`, `events.js`). The server fills each
+`//@include` line in when it serves the page (`server.page_source()`), so the browser still gets one page with one
 script scope, and tests read the same assembled page.
 
 | Endpoint | Purpose |
@@ -97,6 +98,8 @@ script scope, and tests read the same assembled page.
 | `POST /api/prefs` | Save goals, ticks and settings (server-owned settings are kept). |
 | `POST /api/export`, `/api/open-folder` | Exports from the app. |
 | `GET /api/build`, `/api/frame-build` | Gun and frame build suggestions for the item details. |
+| `GET /api/ask` | Model servers on this computer and the chat models they have loaded. |
+| `POST /api/ask` | An answer from the local model, streamed as one JSON object a line (events listed in `app/ask.py`). |
 | `POST /api/update/install`, `/api/consent/forget` | Install a newer release; take back permission to read the game session. |
 
 The server answers only requests addressed to `127.0.0.1` or `localhost` by name and, for
@@ -120,3 +123,26 @@ picks the 8 mods (with arcanes, rivens and Incarnon forms where they apply; `arc
 frames: ability stats against survivability, with augments, shards and arcanes. `GET /api/build` and
 `GET /api/frame-build` serve them to the item details. See [BUILDS.md](BUILDS.md).
 
+## Ask
+
+`ask/local.py` asks LM Studio (port 1234), Ollama (11434) and llama.cpp's `llama-server` (9931, or
+8080 in older versions) which chat models are loaded, all at once and with a 0.5 s connect limit,
+because a closed local port takes Windows about 2 s to refuse. Requests go to 127.0.0.1 only and
+ignore proxy settings. It sends only the id of a model that is already loaded: naming another one
+would make LM Studio load it. Ollama models with a `remote_host` run in Ollama's cloud and are
+skipped.
+
+`ask/facts.py` turns the page's data into short lines of facts. The items a question names come
+first, then the sections its words ask about, then the rest while there is room. The room is the
+context length the model was loaded with (4,096 tokens when the server does not say), less 35% for
+the answer (700 to 8,192 tokens) and up to a quarter of what is left for earlier messages; facts
+stop at 6,000 tokens. The player's name and account id are not in the facts. Lines are full phrases
+("open one of your 3 Lith A8 relics"), because a 12B model misread shorter ones, and an item's general
+notes are left out when each missing piece already says how to get it.
+
+Reasoning is turned off for models whose server says it can be (`reasoning_effort: "none"` for LM
+Studio, which its docs do not list for this endpoint; `think: false` for Ollama). llama.cpp has no
+reliable sign of support, so its models keep their default.
+
+`app/ask.py` joins the two for the page. While the model is silent it sends a line every second, so
+the server notices a closed page or Stop and drops the request, which ends the model's work.

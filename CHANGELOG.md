@@ -3,7 +3,7 @@
 What changed in each release, newest first. Releases are on
 [GitHub](https://github.com/AES256Afro/OpenWarframe/releases).
 
-## Unreleased
+## 0.34.0
 
 - **Ask: questions about your account, answered by a model on your own computer.** The new view
   finds the model you have loaded in LM Studio, Ollama or llama.cpp and uses it, with no key or

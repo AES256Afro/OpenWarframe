@@ -30,6 +30,8 @@ def test_prime_frame_lists_relics_for_its_parts(codex_path: Path):  # noqa: F811
     assert relic["owned"] == 3
     assert "% intact" in relic["detail"] and "% radiant" in relic["detail"]
     assert relic["intact"] is not None and relic["radiant"] is not None
+    [note] = [n for n in h["notes"] if "vaulted" in n]
+    assert "crack the ones you have first" in note
     # components come before resources
     kinds = [p["component"] for p in h["parts"]]
     assert kinds == sorted(kinds, reverse=True)

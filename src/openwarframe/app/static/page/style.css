@@ -216,7 +216,7 @@ body.big-text .tab .n, body.big-text .brand span{display:none}
   body.compact .side .btn{padding:8px 4px; text-align:center}
   body.compact .brand{justify-content:center; padding:4px 0 10px}
 }
-@media (max-width:820px){ body{grid-template-columns:1fr; overflow:auto} nav.side{flex-direction:row; flex-wrap:wrap; overflow:visible} #tabs{flex-direction:row; flex-wrap:wrap; overflow:visible} #tabs .tab{width:auto} .datab{flex-basis:100%} .who,.sec{display:none} input[type=search]{width:100%} }
+@media (max-width:820px){ body{grid-template-columns:1fr; overflow:auto} nav.side{flex-direction:row; flex-wrap:wrap; overflow:visible; min-height:auto} main{min-height:80vh} #tabs{flex-direction:row; flex-wrap:wrap; overflow:visible} #tabs .tab{width:auto} .datab{flex-basis:100%} .who,.sec{display:none} input[type=search]{width:100%} }
 .buildbox{margin-top:12px; border-top:1px solid var(--line); padding-top:10px}
 .buildbox h3{margin:0 0 8px; font-size:14px}
 .buildopts{display:flex; flex-wrap:wrap; gap:8px 16px; align-items:center; font-size:13px}
@@ -292,6 +292,21 @@ th.tipoff .tiptext{display:none}
 .tg-steps .muted{font-size:13px}
 .tg-steps ul{margin:4px 0 0; padding-left:1.1em; display:grid; gap:3px; font-size:13px}
 .box details summary{cursor:pointer; color:var(--muted); font-size:13px}
+/* Ask: the conversation, with the question box kept in reach at the bottom */
+.ask p{margin:0}
+.ask a{color:var(--cyan)}
+.ask-start, .ask-acts{display:flex; flex-wrap:wrap; gap:8px; align-items:center}
+.ask-log{display:grid; gap:16px}
+.ask-log:empty{display:none}
+.ask-turn{scroll-margin-top:12px; min-width:0}
+.ask-text{display:grid; gap:8px; max-width:75ch; overflow-wrap:anywhere}
+.ask-text ul, .ask-text ol{margin:0; padding-left:1.4em; display:grid; gap:4px}
+.ask-text code{font:12.5px var(--mono); background:var(--panel2); border-radius:4px; padding:1px 4px}
+.ask-facts{margin:8px 0; max-height:320px; overflow:auto; white-space:pre-wrap; overflow-wrap:anywhere; font:12.5px/1.5 var(--mono); background:var(--bg); border:1px solid var(--line); border-radius:8px; padding:10px 12px}
+.ask-in{border-color:var(--field)}
+@media (min-width:821px) and (min-height:700px){ .ask-in{position:sticky; bottom:0} }
+.ask-in textarea{width:100%; resize:vertical; background:var(--bg); color:var(--fg); border:1px solid var(--field); border-radius:8px; padding:8px 10px; font:14px/1.45 var(--body)}
+.ask-in textarea:focus-visible, .ask-facts:focus-visible{outline:2px solid var(--cyan); outline-offset:2px}
 /* Fornax Informer mysteries: clue matrix and the hub / Nightwalk layout per case */
 .mx-here{margin:0; font-size:15px}
 .mx-wrap{overflow-x:auto}

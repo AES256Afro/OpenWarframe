@@ -33,6 +33,7 @@ The screenshots below show a real account (MR 25, PC) in OpenWarframe 0.32, take
 - Getting a short list of things to do when you have 15, 30, 60 or 90 minutes.
 - Finding what your account can already do for little effort: unspent intrinsics, finished
   Foundry items, unused adapters and loose Archon Shards.
+- Asking a language model on your own computer what to do next, with your account as the source.
 - Planning Fornax Alliance and Cleaving Glaive ranks on Tau: what to turn in today and what to farm
   once the daily limit is reached.
 - Seeing which Fornax Informer clues you are still missing and where they can be.
@@ -172,6 +173,35 @@ and the answer behind a spoiler. Clues picked up while OpenWarframe was not read
 be marked by hand.
 
 ![Mysteries](docs/screenshots/mysteries.png)
+
+### Ask
+
+Type a question about your account ("What should I farm tonight?", "How do I get Wisp Prime?") and
+a language model running on your own computer answers it. There is no key or account to set up. The
+app finds the model you have loaded in one of these programs:
+
+- [LM Studio](https://lmstudio.ai/download): download a model in its Discover tab, load it in the
+  Chat tab, then turn on **Start server** in the Developer tab.
+- [Ollama](https://ollama.com/download): run `ollama run` with a model from
+  [its list](https://ollama.com/library).
+- [llama.cpp](https://github.com/ggml-org/llama.cpp/releases): start `llama-server` with a model
+  file, on port 9931 or 8080.
+
+With several models loaded you choose one from a list. The app never loads a model by itself.
+
+The app works out the facts (what you are missing, where it drops, the chances, what is open right
+now) and the model puts them into an answer. Name an item to get its exact sources. Models get
+things wrong, small ones more often, so **What the model was told** under each answer shows
+the facts it was given. It does not suggest mod builds; Build workbench calculates those.
+
+Load the model with a context length between 8,192 and 32,768 tokens. With 4,096 it sees only part of
+your account, and a very long context only takes memory: Gemma 4 12B is a 7 GB file, but took 15 GB
+when loaded with 262,144 tokens. A model that shares the graphics card with Warframe can slow the
+game while it answers.
+
+Some models reason at length before they answer. The app turns that off where LM Studio or Ollama
+allows it, because the facts are already worked out: it cut one answer from 61 to 8 seconds. Models
+that always reason, such as DeepSeek R1, take longer.
 
 ### Live
 
@@ -315,6 +345,10 @@ Your data is saved in `%LOCALAPPDATA%\OpenWarframe` on Windows and
   Once a day it also asks GitHub whether a newer OpenWarframe is out; turn that off under
   **Comfort** on the Focus screen.
   Nothing about you is sent anywhere else. There is no account to create and no tracking.
+- Ask sends your question and facts about your account to the model program on your own computer
+  (127.0.0.1) and nowhere else, and only when you ask something. Ollama's cloud models are not
+  used. If you link devices with LM Studio's [LM Link](https://lmstudio.ai/docs/lmlink), LM Studio
+  may run the model on another of your linked devices.
 - Reading the game's memory only happens when you click **Get inventory from game**, and the app
   asks before the first time. Digital Extremes' terms mention programs that read the game's
   memory, and their policy is that third-party tools are used at your own risk; an account could

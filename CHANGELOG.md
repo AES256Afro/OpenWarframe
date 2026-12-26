@@ -3,6 +3,17 @@
 What changed in each release, newest first. Releases are on
 [GitHub](https://github.com/AES256Afro/OpenWarframe/releases).
 
+## Unreleased
+
+- **Ask: questions about your account, answered by a model on your own computer.** The new view
+  finds the model you have loaded in LM Studio, Ollama or llama.cpp and uses it, with no key or
+  setup. The app picks the facts for each question (what you are missing, where it drops, what is
+  open now), the answer appears as it is written, and you can open the exact facts the model was
+  given. Your data goes only to the model program on your computer.
+- **How to get an item whose relics are all vaulted:** the note now says to crack the ones you have
+  first, instead of only pointing to Prime Resurgence and trading.
+- **Narrow browser windows:** the sidebar no longer overlaps the title of the view.
+
 ## 0.33.0
 
 - **One Sync now button, and a line per data source.** The six buttons at the bottom of the

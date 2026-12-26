@@ -114,6 +114,7 @@ var VIEWS=[
   {id:"farm", label:"What to farm", ab:"Farm"},
   {id:"tau", label:"Tau", ab:"Tau"},
   {id:"clues", label:"Mysteries", ab:"Clues"},
+  {id:"ask", label:"Ask", ab:"Ask"},
   {id:"live", label:"Live", ab:"Live"},
   {id:"rewards", label:"Reward helper", ab:"Pick"},
   {id:"Warframes", label:"Warframes", group:"Warframes", ab:"Frame"},

@@ -15,7 +15,7 @@ import json
 import logging
 import re
 import threading
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Iterator, Sequence
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field, replace
 
@@ -40,6 +40,23 @@ class ChatError(Exception):
 
 
 @dataclass(frozen=True)
+class Call:
+    """A lookup the model requests (see lookups.py). ``args`` is None when they could not be read."""
+
+    id: str
+    name: str
+    args: dict | None
+
+
+@dataclass(frozen=True)
+class Turn:
+    """The model's turn that requests lookups. ``sent`` is that turn the way the server wants it back."""
+
+    calls: list[Call]
+    sent: list[dict]
+
+
+@dataclass(frozen=True)
 class LocalModel:
     server: str  # "lmstudio", "ollama" or "llamacpp"
     label: str  # "LM Studio"
@@ -48,6 +65,7 @@ class LocalModel:
     title: str  # what the player sees
     context: int | None = None  # tokens the loaded model can hold, when the server says
     reasoning_off: bool = False  # it reasons before it answers, and the server can turn that off
+    tools: bool = False  # it was trained to request lookups, and the server passes them on
 
     @property
     def id(self) -> str:
@@ -107,14 +125,16 @@ def _lmstudio(client: httpx.Client, server: Server) -> Server | None:
             if m.get("type") != "llm":  # embedding and decision models can't chat
                 continue
             title = str(m.get("display_name") or m.get("key") or "")
-            modes = _dict(_dict(m.get("capabilities")).get("reasoning")).get("allowed_options")
+            can = _dict(m.get("capabilities"))
+            modes = _dict(can.get("reasoning")).get("allowed_options")
             off = isinstance(modes, list) and "off" in modes
+            tools = can.get("trained_for_tool_use") is True
             for inst in _rows(m, "loaded_instances"):
                 if inst.get("id"):
                     ctx = _tokens(_dict(inst.get("config")).get("context_length"))
                     name = str(inst["id"])
                     found.append(
-                        LocalModel(server.id, server.label, server.base, name, title or name, ctx, off)
+                        LocalModel(server.id, server.label, server.base, name, title or name, ctx, off, tools)
                     )
         return replace(server, models=found)
     # LM Studio before 0.4 only has the older list
@@ -156,8 +176,8 @@ def _ollama(client: httpx.Client, server: Server) -> Server | None:
         if isinstance(can, list) and "completion" not in can:
             continue  # an embedding model, loaded by some other program
         ctx = _tokens(m.get("context_length"))
-        off = isinstance(can, list) and "thinking" in can
-        found.append(LocalModel(server.id, server.label, server.base, name, name, ctx, off))
+        off, tools = (isinstance(can, list) and what in can for what in ("thinking", "tools"))
+        found.append(LocalModel(server.id, server.label, server.base, name, name, ctx, off, tools))
     return replace(server, models=found)
 
 
@@ -180,8 +200,11 @@ def _llamacpp(client: httpx.Client, server: Server) -> Server | None:
         props = client.get(f"{server.base}/props", params={"model": name})
         if props.status_code in (401, 403):
             return replace(server, needs_key=True)
-        ctx = _tokens(_dict(_json(props).get("default_generation_settings")).get("n_ctx"))
-        found.append(LocalModel(server.id, server.label, server.base, name, _short(name), ctx))
+        about = _json(props)
+        ctx = _tokens(_dict(about.get("default_generation_settings")).get("n_ctx"))
+        caps = _dict(about.get("chat_template_caps"))
+        tools = caps.get("supports_tools") is True and caps.get("supports_tool_calls") is True
+        found.append(LocalModel(server.id, server.label, server.base, name, _short(name), ctx, False, tools))
     return replace(server, models=found)
 
 
@@ -263,6 +286,60 @@ class ThinkFilter:
         return [("text", rest)] if rest and not self.thinking else []
 
 
+def read_args(raw) -> dict | None:
+    """The arguments of a lookup: a JSON object, or the text of one."""
+    if isinstance(raw, str):
+        try:
+            raw = json.loads(raw or "{}")
+        except ValueError:
+            return None
+    return raw if isinstance(raw, dict) else None
+
+
+class ToolCalls:
+    """Puts together the lookups that a stream in the OpenAI or Ollama format requests in pieces.
+
+    Fields it does not know are kept: Gemini signs its calls and refuses one that comes back
+    without the signature.
+    """
+
+    def __init__(self) -> None:
+        self.rows: list[dict] = []
+        self.at: dict[int, dict] = {}  # the call each index stands for now
+
+    def feed(self, pieces) -> None:
+        for piece in pieces if isinstance(pieces, list) else []:
+            piece = dict(_dict(piece))
+            fn = _dict(piece.pop("function", None))
+            index = piece.pop("index", None)
+            index = index if isinstance(index, int) else len(self.rows) if fn.get("name") else -1
+            row = self.at.get(index) or (self.rows[-1] if index < 0 and self.rows else None)
+            if row is None or (piece.get("id") and row.get("id") and piece["id"] != row["id"]):
+                row = {"name": "", "arguments": ""}
+                self.rows.append(row)
+            self.at[index] = row
+            row.update({k: v for k, v in piece.items() if v is not None})
+            row["name"] = row["name"] or str(fn.get("name") or "")
+            args = fn.get("arguments")
+            if isinstance(args, dict):  # Ollama
+                row["arguments"] = args
+            elif isinstance(args, str) and isinstance(row["arguments"], str):
+                row["arguments"] += args
+
+    def turn(self, text: str | None, *, as_text: bool = True, **more) -> Turn:
+        calls, sent = [], []
+        for n, row in enumerate(self.rows, 1):
+            row = dict(row)
+            args = read_args(row.pop("arguments"))
+            name = row.pop("name")
+            row["id"] = str(row.get("id") or f"call_{n}")
+            calls.append(Call(row["id"], name, args))
+            back = args or {}  # a server may fail on arguments that are not JSON
+            fn = {"name": name, "arguments": json.dumps(back) if as_text else back}
+            sent.append({"type": "function", **row, "function": fn})
+        return Turn(calls, [{"role": "assistant", "content": text, "tool_calls": sent, **more}])
+
+
 def _error_text(d: dict) -> str:
     e = d.get("error")
     return str(_dict(e).get("message") or "") if isinstance(e, dict) else str(e or "")
@@ -291,7 +368,13 @@ def _openai_event(line: str) -> dict | None:
     return _dict(json.loads(body))
 
 
-def _request(model: LocalModel, messages: list[dict], max_tokens: int) -> tuple[str, dict]:
+def functions(tools: Sequence[dict]) -> list[dict]:
+    return [{"type": "function", "function": t} for t in tools]
+
+
+def _request(
+    model: LocalModel, messages: list[dict], max_tokens: int, tools: Sequence[dict] = (), last: bool = False
+) -> tuple[str, dict]:
     # The app has already worked the facts out. Reasoning about them first made Gemma 4 12B take
     # 61 s instead of 8 for the same answer, so it is turned off wherever the server allows it.
     if model.server == "ollama":
@@ -303,6 +386,8 @@ def _request(model: LocalModel, messages: list[dict], max_tokens: int) -> tuple[
         body = {"model": model.name, "messages": messages, "stream": True, "options": options}
         if model.reasoning_off:
             body["think"] = False
+        if tools and not last:  # it has no setting to forbid them
+            body["tools"] = functions(tools)
         return "/api/chat", body
     body = {
         "model": model.name,
@@ -313,11 +398,15 @@ def _request(model: LocalModel, messages: list[dict], max_tokens: int) -> tuple[
     }
     if model.reasoning_off:
         body["reasoning_effort"] = "none"  # not in LM Studio's docs for this endpoint; tried on 0.4
+    if tools:
+        body["tools"] = functions(tools)
+        body["tool_choice"] = "none" if last else "auto"
     return "/v1/chat/completions", body
 
 
-def _read(model: LocalModel, line: str) -> list[tuple[str, str]]:
-    """One line of the server's stream as (kind, text): thinking, text or end (with the reason)."""
+def _read(model: LocalModel, line: str) -> list[tuple[str, object]]:
+    """One line of the server's stream as (kind, value): thinking, text, pieces of lookups the model
+    requests, or end (with the reason)."""
     if not line.strip():
         return []
     try:
@@ -328,7 +417,7 @@ def _read(model: LocalModel, line: str) -> list[tuple[str, str]]:
         return []
     if d.get("error"):
         raise _refused(model, 200, _error_text(d))
-    out: list[tuple[str, str]] = []
+    out: list[tuple[str, object]] = []
     if model.server == "ollama":
         msg, reason = _dict(d.get("message")), d.get("done_reason") or "stop"
         done = d.get("done") is True
@@ -341,21 +430,43 @@ def _read(model: LocalModel, line: str) -> list[tuple[str, str]]:
         out.append(("thinking", ""))
     if isinstance(msg.get("content"), str) and msg["content"]:
         out.append(("text", msg["content"]))
+    if msg.get("tool_calls"):
+        out.append(("pieces", msg["tool_calls"]))
     if done:
         out.append(("end", str(reason)))
     return out
 
 
+def answers(model: LocalModel, turn: Turn, texts: list[str]) -> list[dict]:
+    """The results of the lookups in ``turn``, as messages to send after it."""
+    name = "tool_name" if model.server == "ollama" else "name"
+    return [
+        {"role": "tool", "tool_call_id": c.id, name: c.name, "content": text}
+        for c, text in zip(turn.calls, texts, strict=True)
+    ]
+
+
 def stream_chat(
-    model: LocalModel, messages: list[dict], *, max_tokens: int, stop: threading.Event | None = None
-) -> Iterator[tuple[str, str]]:
+    model: LocalModel,
+    messages: list[dict],
+    *,
+    max_tokens: int,
+    stop: threading.Event | None = None,
+    tools: Sequence[dict] = (),
+    last: bool = False,
+) -> Iterator[tuple[str, object]]:
     """The model's answer as it is written: ("thinking", ""), ("text", part), ("reset", "") when
     what was shown so far turned out to be reasoning, and one ("end", reason).
 
+    With ``tools`` it may stop to request lookups: then ("calls", Turn) comes in place of the end.
+    ``last`` tells it to answer without any more of them.
+
     Leaving the loop (or setting ``stop``) closes the connection, which makes the server stop.
     """
-    path, body = _request(model, messages, max_tokens)
-    think = ThinkFilter()
+    if stop is not None and stop.is_set():  # stopped during a lookup
+        return
+    path, body = _request(model, messages, max_tokens, tools, last)
+    think, wants, said = ThinkFilter(), ToolCalls(), ""
     try:
         with (
             _client(FIRST_WORD_TIMEOUT) as client,
@@ -367,15 +478,24 @@ def stream_chat(
             for line in resp.iter_lines():
                 if stop is not None and stop.is_set():
                     return
-                for kind, text in _read(model, line):
+                for kind, value in _read(model, line):
+                    if kind == "pieces":
+                        wants.feed(value)
+                        continue
+                    shown = [(kind, value)]
                     if kind == "text":
-                        yield from think.feed(text)
+                        shown = think.feed(value)
                     elif kind == "end":
-                        yield from think.flush()
-                        yield "end", text
+                        shown = think.flush()
+                    for k, v in shown:
+                        said = said + v if k == "text" else "" if k == "reset" else said
+                        yield k, v
+                    if kind == "end":
+                        if wants.rows and value != "length":  # cut off in the middle of a request
+                            yield "calls", wants.turn(said, as_text=model.server != "ollama")
+                        else:
+                            yield "end", value
                         return
-                    else:
-                        yield kind, text
     except httpx.TimeoutException as exc:
         raise ChatError(f"{model.label} took too long to answer. A smaller model answers sooner.") from exc
     except httpx.HTTPError as exc:

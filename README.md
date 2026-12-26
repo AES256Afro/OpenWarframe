@@ -197,8 +197,20 @@ now) and the model puts them into an answer. Name an item to get its exact sourc
 things wrong, small ones more often, so **What the model was told** under each answer shows
 the facts it was given. It does not suggest mod builds; Build workbench calculates those.
 
-Load the model with a context length between 8,192 and 32,768 tokens. With 4,096 it sees only part of
-your account, and a very long context only takes memory: Gemma 4 12B is a 7 GB file, but took 15 GB
+When those facts are not enough, the model can look things up in the app's data before it answers:
+
+- one item: how many you have, what is missing, every source with its chance, what it is used for
+- a list of your items, such as the melee weapons you own but have not mastered
+- what a mission, planet, bounty, activity or enemy drops, with what you still need marked
+- the full list behind a section of the facts
+
+The answer then starts with what it looked up, and the results are under **What the model was told**.
+Lookups read data the app already has. They change nothing and go nowhere online. They need a model
+that can use tools (most recent ones can) and, on your own computer, a context length of about 12,000
+or more.
+
+Load the model with a context length between 12,000 and 32,768 tokens. With 8,192 it answers without
+lookups, with 4,096 it sees only part of your account, and a very long context only takes memory: Gemma 4 12B is a 7 GB file, but took 15 GB
 when loaded with 262,144 tokens. A model that shares the graphics card with Warframe can slow the
 game while it answers.
 
@@ -207,7 +219,8 @@ allows it, because the facts are already worked out: it cut one answer from 61 t
 that always reason, such as DeepSeek R1, take longer.
 
 **In the cloud (optional):** open **Cloud models** in Ask, choose a service and paste an API key you
-made there. The company charges your account for each answer.
+made there. The company charges your account for each answer. An answer with lookups costs more,
+because the question and the facts are sent again with the results, up to four times.
 
 | Service | Make a key | Prices |
 |---|---|---|
@@ -371,8 +384,8 @@ Your data is saved in `%LOCALAPPDATA%\OpenWarframe` on Windows and
   [LM Link](https://lmstudio.ai/docs/lmlink), LM Studio may run the model on another of your linked
   devices.
 - With a cloud model, which needs your own API key, Ask sends the company you chose your question,
-  the earlier messages in that conversation and the facts shown under the answer (what you own and
-  build, your Mastery Rank, what is open now). Your player name and account ID are not included.
+  the earlier messages in that conversation, the facts shown under the answer (what you own and
+  build, your Mastery Rank, what is open now) and the results of the lookups the model requests. Your player name and account ID are not included.
   What the company does with it is up to its terms: with a free Gemini key, Google
   [may use it to improve its products, and people may read it](https://aistudio.google.com/docs/terms).
   While a key is saved, opening Ask also asks that company which models it has.

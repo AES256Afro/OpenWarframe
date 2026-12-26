@@ -1,7 +1,8 @@
 """Cloud models, used with the player's own API key: which ones a key opens, and a streamed chat.
 
-OpenAI, Google and OpenRouter share the OpenAI chat format. Claude has its own, because Anthropic
-says its OpenAI-compatible layer is for testing. A key only ever goes to its own provider, over
+Google and OpenRouter use OpenAI's chat format. OpenAI itself gets its newer Responses format, because
+its current models take lookups only there. Claude has its own, because Anthropic says its
+OpenAI-compatible layer is for testing. A key only ever goes to its own provider, over
 HTTPS and without following redirects, and what a provider says in an error is logged only after
 the key is taken out of it: OpenAI's repeats the key it was sent.
 """
@@ -11,13 +12,25 @@ from __future__ import annotations
 import logging
 import re
 import threading
-from collections.abc import Iterator
+from collections.abc import Iterator, Sequence
 from dataclasses import dataclass, field
 
 import httpx
 
 from ..logsafe import MASK, redact
-from .local import ChatError, ThinkFilter, _dict, _openai_event, _rows, _tokens
+from .local import (
+    Call,
+    ChatError,
+    ThinkFilter,
+    ToolCalls,
+    Turn,
+    _dict,
+    _openai_event,
+    _rows,
+    _tokens,
+    functions,
+    read_args,
+)
 
 log = logging.getLogger(__name__)
 
@@ -111,6 +124,7 @@ class CloudModel:
     price: str = ""  # only OpenRouter's list says
     max_output: int | None = None
     tuning: dict = field(default_factory=dict)  # optional settings: see stream_chat
+    tools: bool = True  # it can request lookups
 
     @property
     def id(self) -> str:
@@ -268,7 +282,7 @@ def _openai(client: httpx.Client, p: Provider, key: str) -> list[CloudModel]:
         and not (_DATED.search(m["id"]) and _DATED.sub("", m["id"]) in names)
     ]
     rows.sort(key=lambda m: _tokens(m.get("created")) or 0, reverse=True)
-    return [CloudModel(p, m["id"], m["id"], tuning={"reasoning_effort": "low"}) for m in rows]
+    return [CloudModel(p, m["id"], m["id"], tuning={"reasoning": {"effort": "low"}}) for m in rows]
 
 
 def _google(client: httpx.Client, p: Provider, key: str) -> list[CloudModel]:
@@ -323,6 +337,7 @@ def _openrouter(client: httpx.Client, p: Provider, key: str) -> list[CloudModel]
                 _tokens(m.get("context_length")),
                 _per_million(_dict(m.get("pricing"))),
                 tuning=_openrouter_tuning(m),
+                tools="tools" in (m.get("supported_parameters") or []),
             )
         )
     return sorted(found, key=lambda m: m.title.lower())
@@ -346,28 +361,64 @@ def find_models(p: Provider, key: str) -> list[CloudModel]:
 
 
 def _request(
-    model: CloudModel, key: str, messages: list[dict], max_tokens: int, tuned: bool
+    model: CloudModel,
+    key: str,
+    messages: list[dict],
+    max_tokens: int,
+    tuned: bool,
+    tools: Sequence[dict] = (),
+    last: bool = False,
 ) -> tuple[str, dict[str, str], dict]:
     p = model.provider
     headers = _headers(p, key)
     body: dict = {"model": model.name, "stream": True, **(model.tuning if tuned else {})}
+    system = "\n\n".join(m["content"] for m in messages if m.get("role") == "system")
+    rest = [m for m in messages if m.get("role") != "system"]
     if p.id == "anthropic":
         if "fallbacks" in body:
             headers["anthropic-beta"] = FALLBACK_BETA
-        body["system"] = "\n\n".join(m["content"] for m in messages if m["role"] == "system")
-        body["messages"] = [m for m in messages if m["role"] != "system"]
+        body.update(system=system, messages=rest)
         body["max_tokens"] = min(max_tokens, model.max_output or max_tokens)
+        if tools:
+            body["tools"] = [
+                {"name": t["name"], "description": t["description"], "input_schema": t["parameters"]}
+                for t in tools
+            ]
+            body["tool_choice"] = {"type": "none" if last else "auto"}
         return f"{p.base}/v1/messages", headers, body
+    if p.id == "openai":
+        body.update(instructions=system, input=rest, max_output_tokens=max_tokens)
+        body["store"] = False  # OpenAI keeps every answer in its log unless told not to
+        if tools:
+            # strict wants every argument to be required, and "contains" is not
+            body["tools"] = [{"type": "function", **t, "strict": False} for t in tools]
+            body["tool_choice"] = "none" if last else "auto"
+        return f"{p.base}/v1/responses", headers, body
     body["messages"] = messages
+    if tools:
+        body["tools"] = functions(tools)
+        body["tool_choice"] = "none" if last else "auto"
     if p.id == "openrouter":
         body["max_tokens"] = max_tokens
         return f"{p.base}/api/v1/chat/completions", headers, body
     body["max_completion_tokens"] = max_tokens
     body["stream_options"] = {"include_usage": True}
-    if p.id == "google":
-        return f"{p.base}/v1beta/openai/chat/completions", headers, body
-    body["store"] = False  # some accounts keep every answer in OpenAI's log unless told not to
-    return f"{p.base}/v1/chat/completions", headers, body
+    return f"{p.base}/v1beta/openai/chat/completions", headers, body
+
+
+def answers(model: CloudModel, turn: Turn, texts: list[str]) -> list[dict]:
+    """The results of the lookups in ``turn``, as messages to send after it."""
+    pairs = list(zip(turn.calls, texts, strict=True))
+    if model.provider.id == "anthropic":
+        return [
+            {
+                "role": "user",
+                "content": [{"type": "tool_result", "tool_use_id": c.id, "content": t} for c, t in pairs],
+            }
+        ]
+    if model.provider.id == "openai":
+        return [{"type": "function_call_output", "call_id": c.id, "output": t} for c, t in pairs]
+    return [{"role": "tool", "tool_call_id": c.id, "content": t} for c, t in pairs]
 
 
 def _another(served, name: str) -> bool:
@@ -376,9 +427,31 @@ def _another(served, name: str) -> bool:
     return bool(served) and not served.startswith(name) and not name.startswith(served)
 
 
+def _claude_turn(blocks: list[dict]) -> Turn:
+    """Claude's turn, to send back as it came: its reasoning is signed and goes with its lookups.
+
+    When another model took over halfway, only the text may be kept of what came before.
+    """
+    switch = max((n for n, b in enumerate(blocks) if b.get("type") == "fallback"), default=-1)
+    calls, sent = [], []
+    for n, b in enumerate(blocks):
+        raw = b.pop("json", "")
+        if b.get("type") == "text" and not b.get("text"):
+            continue  # Claude may write an empty one, and refuses it when it comes back
+        if n < switch and b.get("type") not in ("text", "fallback"):
+            continue
+        if b.get("type") == "tool_use":
+            args = read_args(raw) if raw else _dict(b.get("input"))
+            b["input"] = args or {}
+            calls.append(Call(str(b.get("id")), str(b.get("name")), args))
+        sent.append(b)
+    return Turn(calls, [{"role": "assistant", "content": sent}])
+
+
 def _read_claude(model: CloudModel, key: str, events: Iterator[dict]) -> Iterator[tuple[str, object]]:
     sent = wrote = 0
     reason = ""
+    blocks: dict[int, dict] = {}  # what it wrote so far, by the number of the block
     for d in events:
         kind = d.get("type")
         if kind == "error":
@@ -389,13 +462,23 @@ def _read_claude(model: CloudModel, key: str, events: Iterator[dict]) -> Iterato
             if _another(msg.get("model"), model.name):
                 yield "by", str(msg["model"])
         elif kind == "content_block_start":
-            block = _dict(d.get("content_block"))
+            block = dict(_dict(d.get("content_block")))
+            blocks[d.get("index", len(blocks))] = block
             if block.get("type") == "thinking":
                 yield "thinking", ""
             elif block.get("type") == "fallback":
                 yield "by", str(_dict(block.get("to")).get("model") or "another model")
         elif kind == "content_block_delta":
             delta = _dict(d.get("delta"))
+            block = blocks.setdefault(d.get("index", 0), {"type": "text"})
+            part = {
+                "text_delta": ("text", "text"),
+                "thinking_delta": ("thinking", "thinking"),
+                "signature_delta": ("signature", "signature"),
+                "input_json_delta": ("partial_json", "json"),
+            }.get(str(delta.get("type")))
+            if part:
+                block[part[1]] = str(block.get(part[1]) or "") + str(delta.get(part[0]) or "")
             if delta.get("type") == "text_delta" and delta.get("text"):
                 yield "text", str(delta["text"])
         elif kind == "message_delta":
@@ -410,14 +493,75 @@ def _read_claude(model: CloudModel, key: str, events: Iterator[dict]) -> Iterato
                     f"{model.title} declined to answer that. Word it differently, or pick another model."
                 )
             yield "usage", (sent, wrote)
-            yield "end", "length" if reason in ("max_tokens", "model_context_window_exceeded") else "stop"
+            if reason == "tool_use":
+                yield "calls", _claude_turn([blocks[n] for n in sorted(blocks)])
+            else:
+                cut = reason in ("max_tokens", "model_context_window_exceeded")
+                yield "end", "length" if cut else "stop"
             return
+
+
+def _read_responses(model: CloudModel, key: str, events: Iterator[dict]) -> Iterator[tuple[str, object]]:
+    items: list[dict] = []  # everything it wrote, reasoning included, to send back after a lookup
+    declined = False
+    for d in events:
+        kind = str(d.get("type") or "")
+        if kind == "error":
+            raise _refused(model.provider, key, 200, *_error_of({"error": d}), title=model.title)
+        resp = _dict(d.get("response"))
+        if kind == "response.created" and _another(resp.get("model"), model.name):
+            yield "by", str(resp["model"])
+        elif kind == "response.output_item.added" and _dict(d.get("item")).get("type") == "reasoning":
+            yield "thinking", ""
+        elif kind == "response.output_text.delta" and d.get("delta"):
+            yield "text", str(d["delta"])
+        elif kind == "response.refusal.delta":
+            declined = True
+        elif kind == "response.output_item.done":
+            items.append(_dict(d.get("item")))
+        elif kind == "response.failed":
+            raise _refused(model.provider, key, 200, *_error_of(resp), title=model.title)
+        elif kind in ("response.completed", "response.incomplete"):
+            why = str(_dict(resp.get("incomplete_details")).get("reason") or "")
+            if declined or why == "content_filter":
+                yield "reset", ""
+                raise ChatError(
+                    f"{model.title} declined to answer that. Word it differently, or pick another model."
+                )
+            usage = _dict(resp.get("usage"))
+            yield "usage", (_tokens(usage.get("input_tokens")) or 0, _tokens(usage.get("output_tokens")) or 0)
+            calls = [
+                Call(str(i.get("call_id")), str(i.get("name")), read_args(i.get("arguments")))
+                for i in items
+                if i.get("type") == "function_call"
+            ]
+            if calls and kind == "response.completed":
+                yield "calls", Turn(calls, items)
+            else:
+                yield "end", "stop" if kind == "response.completed" else "length"
+            return
+
+
+def _add_reasoning(kept: list[dict], pieces) -> None:
+    """OpenRouter wants a model's reasoning back with its lookups, put together from its pieces."""
+    for piece in pieces if isinstance(pieces, list) else []:
+        piece = _dict(piece)
+        have = kept[-1] if kept else {}
+        if any(have.get(k) != piece.get(k) for k in ("type", "index")):
+            kept.append(dict(piece))
+            continue
+        for k, v in piece.items():
+            grows = k in ("text", "summary", "data") and isinstance(v, str)
+            if v is not None:
+                have[k] = str(have.get(k) or "") + v if grows else v
 
 
 def _read_openai(model: CloudModel, key: str, events: Iterator[dict]) -> Iterator[tuple[str, object]]:
     think = ThinkFilter()  # some of the models on OpenRouter write their reasoning into the answer
+    wants = ToolCalls()
+    reasoning: list[dict] = []
     usage: tuple[int, int] | None = None
-    reason = by = ""
+    reason = by = said = ""
     for d in events:
         if d.get("error"):
             raise _refused(model.provider, key, 200, *_error_of(d), title=model.title)
@@ -431,8 +575,12 @@ def _read_openai(model: CloudModel, key: str, events: Iterator[dict]) -> Iterato
         delta = _dict(choice.get("delta"))
         if delta.get("reasoning") or delta.get("reasoning_details") or delta.get("reasoning_content"):
             yield "thinking", ""
+        _add_reasoning(reasoning, delta.get("reasoning_details"))
+        wants.feed(delta.get("tool_calls"))
         if isinstance(delta.get("content"), str) and delta["content"]:
-            yield from think.feed(delta["content"])
+            for kind, text in think.feed(delta["content"]):
+                said = said + text if kind == "text" else "" if kind == "reset" else said
+                yield kind, text
         reason = str(choice.get("finish_reason") or reason)
         if d.get("done") is True:
             break
@@ -446,7 +594,10 @@ def _read_openai(model: CloudModel, key: str, events: Iterator[dict]) -> Iterato
     yield from think.flush()
     if usage:
         yield "usage", usage
-    yield "end", "length" if reason == "length" else "stop"
+    if wants.rows and reason != "length":  # cut off in the middle of a request
+        yield "calls", wants.turn(said or None, **({"reasoning_details": reasoning} if reasoning else {}))
+    else:
+        yield "end", "length" if reason == "length" else "stop"
 
 
 def _sse(resp: httpx.Response, stop: threading.Event | None) -> Iterator[dict]:
@@ -461,7 +612,13 @@ def _sse(resp: httpx.Response, stop: threading.Event | None) -> Iterator[dict]:
             yield d
 
 
+_READ = {"anthropic": _read_claude, "openai": _read_responses}
 _untuned: set[str] = set()  # models that answered only without the optional settings
+_toolless: set[str] = set()  # models that answered only without lookups
+
+
+def takes_tools(model: CloudModel) -> bool:
+    return model.tools and model.id not in _toolless
 
 
 def stream_chat(
@@ -471,36 +628,56 @@ def stream_chat(
     *,
     max_tokens: int,
     stop: threading.Event | None = None,
+    tools: Sequence[dict] = (),
+    last: bool = False,
 ) -> Iterator[tuple[str, object]]:
     """The answer as it is written, like ask.local.stream_chat, plus ("by", name) when another
     model answered and ("usage", (tokens sent, tokens written)) before the end.
 
-    A model's ``tuning`` is optional: effort settings differ between models and change over time,
-    and Claude's fallback is a beta. When a request with them is refused as invalid, the question
-    is sent once more without them.
+    A model's ``tuning`` and the lookups are optional: effort settings differ between models and
+    change over time, Claude's fallback is a beta, and not every model takes ``tools``. When a
+    request with them is refused as invalid, the question is sent again without them.
     """
+    if stop is not None and stop.is_set():  # stopped during a lookup: the next request would cost money
+        return
     p = model.provider
-    read = _read_claude if p.id == "anthropic" else _read_openai
+    read = _READ.get(p.id, _read_openai)
     tuned = bool(model.tuning) and model.id not in _untuned
-    retried = False
+    # once a lookup was made, a request without them would be refused for the ones it mentions
+    begun = any(m.get("role") not in ("system", "user", "assistant") for m in messages) or any(
+        not isinstance(m.get("content"), str) for m in messages
+    )
+    if not takes_tools(model):
+        tools = ()
+    dropped: list[set[str]] = []
     try:
         with _client(SILENCE_TIMEOUT) as client:
             while True:
-                url, headers, body = _request(model, key, messages, max_tokens, tuned)
+                url, headers, body = _request(model, key, messages, max_tokens, tuned, tools, last)
                 with client.stream("POST", url, headers=headers, json=body) as resp:
                     if resp.status_code != 200:
                         resp.read()
                         kind, why = _error_in(resp)
-                        if tuned and resp.status_code == 400 and not _bad_key(400, why):
+                        optional = resp.status_code == 400 and not _bad_key(400, why)
+                        names_tools = bool(re.search(r"\btools?\b|tool_|function", why, re.IGNORECASE))
+                        # OpenRouter answers 404 when nobody runs the model with tools
+                        blamed = names_tools and (optional or resp.status_code == 404)
+                        if tools and not begun and (blamed or (optional and not tuned)):
+                            log.info("%s refused lookups for %s: trying without", p.label, model.name)
+                            tools = ()
+                            dropped.append(_toolless)
+                            continue
+                        if optional and tuned:
                             log.info("%s refused the settings for %s: trying without", p.label, model.name)
-                            tuned, retried = False, True
+                            tuned = False
+                            dropped.append(_untuned)
                             continue
                         raise _refused(p, key, resp.status_code, kind, why, model.title)
-                    if retried:
-                        _untuned.add(model.id)
+                    for without in dropped:
+                        without.add(model.id)
                     for event in read(model, key, _sse(resp, stop)):
                         yield event
-                        if event[0] == "end":
+                        if event[0] in ("end", "calls"):
                             return
                     if stop is not None and stop.is_set():
                         return

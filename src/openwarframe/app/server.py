@@ -333,10 +333,12 @@ class AppState:
         finally:
             codex.close()
 
-    def how_to_get(self, uid: str) -> dict:
-        """Every known way to get one item, its blueprint and parts (for the item details)."""
+    def how_to_get(self, uid: str, limit: int | None = None) -> dict:
+        """Every known way to get one item, its blueprint and parts (for the item details).
+
+        ``limit`` is how many direct sources to list, when the usual few are not enough."""
         from ..codex import Codex
-        from ..codex.howto import how_to_get
+        from ..codex.howto import MAX_SOURCES, how_to_get
 
         if not uid or not self.settings.codex_path.exists():
             return {"error": "No game data yet."}
@@ -347,7 +349,7 @@ class AppState:
         with Codex(self.settings.codex_path) as codex:
             if codex.item(uid) is None:
                 return {"error": "That item isn't in the game data."}
-            answer = how_to_get(codex, uid, owned)
+            answer = how_to_get(codex, uid, owned, limit or MAX_SOURCES)
             tr = self._translator(codex.conn)
             return tr.strings(answer) if tr else answer
 

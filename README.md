@@ -180,6 +180,8 @@ Type a question about your account ("What should I farm tonight?", "How do I get
 a language model answers it: one running on your own computer, or a cloud model if you add your own
 API key.
 
+![Ask](docs/screenshots/ask.png)
+
 **On your own computer:** free, and there is no key or account to set up. The app finds the model
 you have loaded in one of these programs:
 

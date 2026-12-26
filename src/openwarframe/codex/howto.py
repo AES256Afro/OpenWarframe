@@ -111,11 +111,13 @@ def _special_notes(uid: str, name: str, category: str, recipe: str | None) -> li
     return []
 
 
-def how_to_get(codex: Codex, uid: str, owned_relics: dict[str, int] | None = None) -> dict:
+def how_to_get(
+    codex: Codex, uid: str, owned_relics: dict[str, int] | None = None, limit: int = MAX_SOURCES
+) -> dict:
     """Everything known about getting ``uid``: direct sources, parts and their sources, notes.
 
     ``owned_relics`` (relic uniqueName -> count, from the inventory) marks relics the player
-    already holds.
+    already holds. ``limit`` is how many direct sources to list.
     """
     owned = owned_relics or {}
     farmable = farmable_relics(codex.conn)
@@ -126,7 +128,7 @@ def how_to_get(codex: Codex, uid: str, owned_relics: dict[str, int] | None = Non
     notes = _special_notes(uid, name, category, recipe)
     sources = codex.sources_for(uid)
     market = next((s.extra.get("slug") for s in sources if s.kind == "market"), None)
-    direct, direct_more = _rows(sources, farmable, owned, MAX_SOURCES)
+    direct, direct_more = _rows(sources, farmable, owned, limit)
 
     parts = []
     if recipe and not notes:  # a Lich weapon's "recipe" is not something a player builds
@@ -155,7 +157,9 @@ def how_to_get(codex: Codex, uid: str, owned_relics: dict[str, int] | None = Non
     all_relics = [r for r in direct if r["kind"] == "relic"] + [
         r for p in parts if p["component"] for r in p["sources"] if r["kind"] == "relic"
     ]
-    if has_relics and all(r.get("vaulted") for r in all_relics):
+    # Kuva is in vaulted relics, and in missions. ``direct`` may be too short to show both.
+    elsewhere = any(s.kind not in ("relic", "market") for s in sources)
+    if has_relics and not elsewhere and all(r.get("vaulted") for r in all_relics):
         first = "crack the ones you have first, or " if any(r.get("owned") for r in all_relics) else ""
         notes.append(
             f"Every relic that holds this is vaulted: {first}look for it in Prime Resurgence (Varzia, "

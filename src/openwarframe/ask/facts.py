@@ -8,6 +8,7 @@ Every line is whole: a section is cut between lines, never inside one.
 
 from __future__ import annotations
 
+import difflib
 import re
 from collections import Counter
 from collections.abc import Callable
@@ -17,18 +18,23 @@ from datetime import UTC, datetime, timedelta
 CHARS_PER_TOKEN = 3  # item names and numbers take more tokens than plain English (about 4)
 MAX_NAMED = 4  # items looked up from one question
 
-INSTRUCTIONS = """You answer questions inside OpenWarframe, an app for players of the game Warframe. \
+_RULES = """You answer questions inside OpenWarframe, an app for players of the game Warframe. \
 The app worked out the facts below from the player's account and the current game data.
 
 Rules:
 - Take every item name, place, drop chance, count and date from the facts. What you remember about \
 Warframe may be out of date, so never add a drop place, a chance or a number that is not in the facts.
-- When the facts do not answer the question, say so in one sentence and name the app view to open: \
+- When the facts do not answer the question, {first}say so in one sentence and name the app view to open: \
 All items (how to get any item), What to farm, Live, Tau, Relics, Build workbench.
 - When the player asks for a mod build, tell them to open Build workbench, where the app calculates one. \
 Never write a build yourself.
 - Start with the one thing to do first and why. Then at most five short bullet points.
-- Copy names exactly as the facts write them. Answer in the language of the question."""
+- Copy names exactly as the facts write them. Write in English, unless the question is in another language: \
+then write in that one."""
+INSTRUCTIONS = _RULES.format(first="")
+INSTRUCTIONS_WITH_LOOKUPS = _RULES.format(
+    first="call the tool that can. Its result counts as facts. Only when no tool has it, "
+)
 
 
 @dataclass
@@ -70,6 +76,7 @@ class NameIndex:
 
     def __init__(self, rows, items: list[dict] = (), relics: list[dict] = ()) -> None:
         self.by_name: dict[str, tuple[str, str]] = {}  # normalised name -> (id, category)
+        self.titles: dict[str, str] = {}  # normalised name -> the name as it is written
         for uid, name, category in rows:
             if category in GEAR or category in OTHER:
                 self._add(name, uid, category)
@@ -86,6 +93,23 @@ class NameIndex:
         have = self.by_name.get(key)
         if have is None or force or (category in GEAR and have[1] not in GEAR):
             self.by_name[key] = (uid, category)
+            self.titles[key] = name
+
+    def lookup(self, name: str) -> tuple[str, str] | None:
+        """(id, name) of the item with this name, however it is capitalised."""
+        key = _norm(name)
+        for k in (key, key.removesuffix(" relic"), key.removesuffix(" blueprint"), key.removesuffix("s")):
+            if k in self.by_name:
+                return self.by_name[k][0], self.titles[k]
+        return None
+
+    def similar(self, name: str, limit: int = 8) -> list[str]:
+        """Names that hold every word of ``name``, else names spelled much like it."""
+        key = _norm(name)
+        words = set(key.split())
+        hits = [k for k in self.by_name if words and words <= set(k.split())]
+        hits = sorted(hits, key=len) or difflib.get_close_matches(key, self.by_name, limit, 0.75)
+        return [self.titles[k] for k in hits[:limit]]
 
     def find(self, text: str, limit: int = MAX_NAMED) -> tuple[list[str], str]:
         """Ids of the items named in ``text``, and the text without those names.
@@ -279,8 +303,11 @@ def named_lines(d: dict, uid: str, how: dict | None) -> list[str]:
     elif how:
         if how.get("sources"):
             out.append("  Sources: " + "; ".join(_source(s) for s in how["sources"][:6]))
+        raw = [p for p in how.get("parts") or [] if not item and not p.get("component")]
+        if raw:  # where the Ferrite for a Prime part drops: a model led its answer with that
+            out.append("  Made from: " + _list([f"{p['name']} x{p.get('count') or 1}" for p in raw], 8) + ".")
         for p in how.get("parts") or []:
-            if p.get("sources"):
+            if p.get("sources") and p not in raw:
                 out.append(
                     f"  Part {p['name']} x{p.get('count') or 1}: "
                     + "; ".join(_source(s) for s in p["sources"][:3])
@@ -431,6 +458,26 @@ SECTIONS: tuple[tuple[str, str, int, int], ...] = (
 )
 
 
+def section_makers(
+    data: dict, live: dict | None, goals: list[str], goal_names: dict[str, str]
+) -> dict[str, Callable[[], list[str]]]:
+    """Title of a section -> what writes its lines."""
+    return {
+        "Your goals": lambda: goal_lines(data, goals, goal_names),
+        "Easy wins": lambda: win_lines(data),
+        "Closest to finished": lambda: finish_lines(data),
+        "Live now": lambda: live_lines(live),
+        "Missions that drop the most you need": lambda: mission_lines(data),
+        "Relics to crack": lambda: crack_lines(data),
+        "Leveling": lambda: level_lines(data),
+        "Tau": lambda: tau_lines(data),
+        "Daily standing": lambda: standing_lines(data),
+        "Resources you are short of": lambda: resource_lines(data),
+        "Foundry": lambda: foundry_lines(data),
+        "Spare Prime parts to sell": lambda: sell_lines(data),
+    }
+
+
 def build_facts(
     data: dict,
     question: str,
@@ -448,20 +495,7 @@ def build_facts(
     rest of its words (NameIndex.find), so an item called "... Prime" doesn't ask for all parts.
     """
     now = now or datetime.now(UTC)
-    make: dict[str, Callable[[], list[str]]] = {
-        "Your goals": lambda: goal_lines(data, list(goals), goal_names or {}),
-        "Easy wins": lambda: win_lines(data),
-        "Closest to finished": lambda: finish_lines(data),
-        "Live now": lambda: live_lines(live),
-        "Missions that drop the most you need": lambda: mission_lines(data),
-        "Relics to crack": lambda: crack_lines(data),
-        "Leveling": lambda: level_lines(data),
-        "Tau": lambda: tau_lines(data),
-        "Daily standing": lambda: standing_lines(data),
-        "Resources you are short of": lambda: resource_lines(data),
-        "Foundry": lambda: foundry_lines(data),
-        "Spare Prime parts to sell": lambda: sell_lines(data),
-    }
+    make = section_makers(data, live, list(goals), goal_names or {})
     room = budget * CHARS_PER_TOKEN
     out: list[str] = []
     facts = Facts("")

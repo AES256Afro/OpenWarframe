@@ -144,14 +144,30 @@ Reasoning is turned off for models whose server says it can be (`reasoning_effor
 Studio, which its docs do not list for this endpoint; `think: false` for Ollama). llama.cpp has no
 reliable sign of support, so its models keep their default.
 
-`ask/cloud.py` knows four providers. OpenAI, Gemini and OpenRouter share the OpenAI chat format; Claude
-has its own small reader for the Messages API. Both use httpx, which the app already has, instead of
+`ask/lookups.py` holds four read-only tools: `look_up_item`, `list_items`, `what_drops_at` (over
+`codex/drops.py`) and `more_facts`. `converse` is the loop: it streams a request, answers the lookups
+the model requests, and asks again, for at most four rounds of four lookups; the fifth request forbids
+more. Arguments are checked by hand, and a bad one gets an explanation the model can act on. A name
+that is close to another is answered with "did you mean", never with the other item. Each result is
+cut to 1,500 tokens and all of them to 6,000, or to what the model has left. Lookups are offered when
+the server or provider says that the model can use tools, and at least 3,000 tokens stay for the
+facts. The reminder to use them goes after the question: in the instructions, or after the facts,
+Gemma 4 12B mostly ignored it.
+
+`local.stream_chat` and `cloud.stream_chat` yield a `calls` event with a `Turn` instead of the end
+when the model requests lookups. `Turn.sent` is the model's own turn the way its server wants it back,
+because providers refuse one that was changed: Claude's signed thinking blocks, OpenAI's encrypted
+reasoning items, Gemini's `extra_content` with a signature, and OpenRouter's `reasoning_details`.
+
+`ask/cloud.py` knows four providers. Gemini and OpenRouter use the OpenAI chat format. OpenAI itself
+gets its Responses format, because its current models take tools only there. Claude has its own reader
+for the Messages API. All use httpx, which the app already has, instead of
 the providers' packages. Reasoning is set as low as each model allows, and Claude requests use
 Anthropic's server-side fallback, a beta that hands a question its safety filter declines to another
-Claude model. These settings are optional: when a provider answers 400, the question is sent once more
-without them, so a setting that is withdrawn later does not break the released app. Every request goes
+Claude model. These settings and the tools are optional: when a provider answers 400, the question is
+sent again without them, so a setting that is withdrawn later does not break the released app. Every request goes
 over HTTPS to a fixed address and redirects are not followed, so a key never reaches another host. A
-question is limited to 32,000 tokens with its answer, whatever the model holds, to limit what it costs.
+request is limited to 32,000 tokens with its answer, whatever the model holds, to limit what it costs.
 
 `ask/keys.py` uses the `keyring` package, but names its Windows Credential Manager and macOS Keychain
 backends itself: keyring's own choice can fall back to plain-text files. There is no third backend, so

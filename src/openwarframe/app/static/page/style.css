@@ -310,7 +310,7 @@ th.tipoff .tiptext{display:none}
 /* one shrinkable column: the longest name in the model list must not set the page's width */
 .focus.ask, .ask .box{grid-template-columns:minmax(0,1fr)}
 .ask select{max-width:100%}
-.ask-text+p{margin-top:8px}
+.ask-text+p, p+.ask-text{margin-top:8px}
 .ask details>*+*{margin-top:8px}
 #ask-keys{display:grid; gap:8px}
 #ask-keyform:not([hidden]){display:grid; gap:8px; max-width:75ch}

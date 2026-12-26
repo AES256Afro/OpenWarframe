@@ -72,14 +72,15 @@ function askStatusHtml(){
   if(!m&&(!s||askWaiting())) return '<h2>Looking for a model…</h2>';
   if(!m) return askMissing(m)+askPick(m)+askSetup(s);
   var h='<h2>'+esc(m.title)+' <span class="muted">'+esc(m.server)+(m.cloud?' · cloud':m.context?' · room for '+m.context.toLocaleString()+' tokens':'')+'</span></h2>'+askMissing(m)+askPick(m)
-    +'<p class="muted">The app works out the facts and the model explains them. It can still get things wrong, so each answer shows the facts it was given.</p>';
+    +'<p class="muted">The app works out the facts and the model explains them.'+(m.lookups?' When they are not enough, it can look up more in the app\'s own data: an item, a list of your items, or what a place drops.':'')+' It can still get things wrong, so each answer shows everything it was told.</p>';
   if(m.cloud){
     var c=m.cloud;
-    return h+'<p>When you ask, your question, the earlier messages in this conversation and the facts shown under the answer go to '+esc(c.label)+' over the internet. Your player name and account ID are not sent. '+esc(c.note)+'</p>'
-      +'<p class="muted">Each answer counts toward your '+esc(c.label)+' account: '+askLink(c.links.prices,"prices")+', '+askLink(c.links.usage,"your usage")+', '+askLink(c.links.data,c.id==="openrouter"?"your privacy settings":"what "+c.label+" does with your data")+'.</p>';
+    return h+'<p>When you ask, your question, the earlier messages in this conversation, the facts shown under the answer and the results of its lookups go to '+esc(c.label)+' over the internet. Your player name and account ID are not sent. '+esc(c.note)+'</p>'
+      +'<p class="muted">Each answer counts toward your '+esc(c.label)+' account: '+askLink(c.links.prices,"prices")+', '+askLink(c.links.usage,"your usage")+', '+askLink(c.links.data,c.id==="openrouter"?"your privacy settings":"what "+c.label+" does with your data")+'.'+(m.lookups?' An answer with lookups costs more, because everything is sent again with the results.':'')+'</p>';
   }
   h+='<p class="muted">Your question and those facts go only to '+esc(m.server)+' on this computer.'+(m.id.indexOf("lmstudio|")===0?' If you use LM Link, LM Studio may run the model on another of your linked devices.':'')+'</p>';
-  if(m.context&&m.context<ASK_COMFORT) h+='<p class="muted">It was loaded with little room, so it sees only part of your account. For fuller answers, load it again with a context length of 8,192 or more.</p>';
+  if(m.context&&m.context<ASK_COMFORT) h+='<p class="muted">It was loaded with little room, so it sees only part of your account. For fuller answers, load it again with a context length of '+(m.tools?'12,000 or more, which also lets it look things up in the app\'s data':'8,192 or more')+'.</p>';
+  else if(m.tools&&!m.lookups) h+='<p class="muted">Load it with a context length of 12,000 or more, and it can also look things up in the app\'s data while it answers.</p>';
   if(GAME_RUNNING) h+='<p class="muted">Warframe is running. A model on the same graphics card can slow the game while it answers; a smaller model helps.</p>';
   return h;
 }
@@ -181,10 +182,11 @@ function askMd(text){
   return out;
 }
 function askAnswerHtml(a){
-  var h="";
+  var h="", looks=a.lookups||[], names=looks.map(function(l){return l.title}).join("; ");
   if(a.note) h+='<p class="muted">'+esc(a.note)+'</p>';
+  if(names) h+='<p class="muted">Looked up: '+esc(names)+'.</p>';
   if(a.text) h+='<div class="ask-text">'+askMd(a.text)+'</div>';
-  else if(!a.error&&!a.stopped) h+='<p class="muted">'+(a.thinking?"Working it out…":a.model?"Reading your account…":"Collecting facts…")+'</p>';
+  else if(!a.error&&!a.stopped) h+='<p class="muted">'+(a.thinking||names?"Working it out…":a.model?"Reading your account…":"Collecting facts…")+'</p>';
   if(a.error) h+='<p class="fielderr">'+esc(a.error)+(a.link?' '+askLink(a.link[0], a.link[1])+'.':'')+'</p>';
   if(a.stopped) h+='<p class="muted">Stopped.</p>';
   if(a.cut) h+='<p class="muted">The answer ran out of room and stops here. '+(a.cloud?'Ask for the rest, or ask for less at once.':'Load the model with a larger context length for longer answers.')+'</p>';
@@ -196,9 +198,11 @@ function askTurn(t, i){
 }
 function askPaintFacts(i){
   var t=ASK.log[i], box=$("ask-f"+i); if(!box||!t.facts) return;
-  var n=(t.used||[]).length, out=(t.left_out||[]).length?' Left out for lack of room: '+t.left_out.join(", ")+'.':'';
-  box.innerHTML='<details><summary>What '+esc(t.model)+' was told ('+n+(n===1?" section":" sections")+')</summary><pre class="ask-facts" tabindex="0" aria-label="Facts sent to the model">'+esc(t.facts)+'</pre>'
+  var n=(t.used||[]).length, looks=t.lookups||[], was=box.querySelector("details"), out=(t.left_out||[]).length?' Left out for lack of room: '+t.left_out.join(", ")+'.':'';
+  var told=t.facts+looks.map(function(l){ return "\n\n## Looked up: "+l.title+"\n"+l.text; }).join(""), at=was?was.querySelector("pre").scrollTop:0;
+  box.innerHTML='<details'+(was&&was.open?' open':'')+'><summary>What '+esc(t.model)+' was told ('+n+(n===1?" section":" sections")+(looks.length?", "+looks.length+(looks.length===1?" lookup":" lookups"):"")+')</summary><pre class="ask-facts" tabindex="0" aria-label="Facts sent to the model">'+esc(told)+'</pre>'
     +'<p class="muted">'+(t.cloud?'Sent to '+esc(t.server)+' over the internet.':'Sent only to '+esc(t.server)+' on this computer.')+esc(out)+'</p></details>';
+  if(at) box.querySelector("pre").scrollTop=at;
 }
 var askDrawn=null;
 function askPaintAnswer(i){  // many small pieces arrive a second: draw once a frame
@@ -221,6 +225,7 @@ function askSend(q){
   askPaintButtons();
   var got=function(e){
     if(e.facts!=null){ turn.model=e.model; turn.server=e.server; turn.cloud=e.cloud; turn.facts=e.facts; turn.used=e.used; turn.left_out=e.left_out; askPaintFacts(i); }
+    else if(e.lookup){ (turn.lookups=turn.lookups||[]).push({title:e.lookup, text:e.text}); askPaintFacts(i); }
     else if(e.text) turn.text+=e.text;
     else if(e.reset) turn.text="";
     else if(e.thinking) turn.thinking=true;

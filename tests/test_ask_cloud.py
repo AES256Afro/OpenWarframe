@@ -27,9 +27,10 @@ from openwarframe.ask.cloud import CloudModel
 from openwarframe.cli import backup
 from openwarframe.logsafe import MASK, redact
 from test_app import server  # noqa: F401
-from test_ask import CHAT, LOADED, Fake, _ask, _sse, app, data, fakes  # noqa: F401
+from test_ask import LOADED, Fake, _ask, _sse, app, data, fakes  # noqa: F401
 from test_codex_build import codex_path  # noqa: F401
 
+RESPONSES = "/v1/responses"
 KEYS = {
     "anthropic": "sk-ant-made-up-0123456789",
     "openai": "sk-proj-made-up-0123456789",
@@ -64,6 +65,29 @@ def _say(text: str) -> dict:
     return {"type": "content_block_delta", "index": 0, "delta": {"type": "text_delta", "text": text}}
 
 
+def _answered(*texts: str, calls: list[dict] | None = None, **more) -> list[str]:
+    """OpenAI's Responses stream: the pieces of one answer, and any lookups it requests."""
+    said = {"type": "message", "id": "msg_1", "content": [{"type": "output_text", "text": "".join(texts)}]}
+    done = {"model": "gpt-6-luna", "usage": {"input_tokens": 900, "output_tokens": 20}, **more}
+    events = [
+        {"type": "response.created", "response": {"model": done["model"]}},
+        *({"type": "response.output_text.delta", "delta": t} for t in texts),
+        *(
+            {"type": "response.output_item.done", "item": i}
+            for i in [*([said] if texts else []), *(calls or [])]
+        ),
+        {
+            "type": "response.incomplete" if "incomplete_details" in more else "response.completed",
+            "response": done,
+        },
+    ]
+    return _claude(*events)
+
+
+def _events(lines: list[str]) -> list[dict]:
+    return [json.loads(x.removeprefix("data: ")) for x in lines if x.startswith("data: ")]
+
+
 def _stop(reason: str = "end_turn") -> list[dict]:
     return [
         {"type": "message_delta", "delta": {"stop_reason": reason}, "usage": {"output_tokens": 34}},
@@ -89,7 +113,7 @@ ROUTES = {
                 )
             ]
         },
-        CHAT: _sse("Run ", "Olympus."),
+        RESPONSES: _answered("Run ", "Olympus."),
     },
     "google": {
         "/v1beta/models": {
@@ -148,6 +172,7 @@ def providers(monkeypatch: pytest.MonkeyPatch):
         cloud, "PROVIDERS", tuple(replace(p, base=started[p.id].base) for p in cloud.PROVIDERS)
     )
     monkeypatch.setattr(cloud, "_untuned", set())
+    monkeypatch.setattr(cloud, "_toolless", set())
     yield started
     for f in started.values():
         f.close()
@@ -334,16 +359,6 @@ def test_an_older_claude_gets_no_settings_it_refuses(providers):
     ("pid", "path", "sent"),
     [
         (
-            "openai",
-            CHAT,
-            {
-                "max_completion_tokens": 8192,
-                "stream_options": {"include_usage": True},
-                "store": False,
-                "reasoning_effort": "low",
-            },
-        ),
-        (
             "google",
             "/v1beta/openai/chat/completions",
             {
@@ -359,7 +374,7 @@ def test_an_older_claude_gets_no_settings_it_refuses(providers):
         ),
     ],
 )
-def test_the_others_share_the_openai_format(providers, pid, path, sent):
+def test_google_and_openrouter_get_the_openai_chat_format(providers, pid, path, sent):
     model = cloud.find_models(cloud.provider(pid), KEYS[pid])[0]
     usage = {"choices": [], "usage": {"prompt_tokens": 900, "completion_tokens": 20}}
     lines = _sse("Run ", "Olympus.")
@@ -392,20 +407,38 @@ def test_reasoning_is_kept_short_where_openrouter_allows_it(reasoning, sent):
     assert cloud._openrouter_tuning({"reasoning": reasoning} if reasoning else {}) == sent
 
 
+def test_openai_gets_its_responses_format(providers):
+    model = next(m for m in cloud.find_models(cloud.provider("openai"), KEYS["openai"]) if "luna" in m.name)
+    assert _chat(model) == [("text", "Run "), ("text", "Olympus."), ("usage", (900, 20)), ("end", "stop")]
+    assert providers["openai"].asked[-1] == (
+        RESPONSES,
+        {
+            "model": "gpt-6-luna",
+            "stream": True,
+            "instructions": MESSAGES[0]["content"],
+            "input": MESSAGES[1:],
+            "max_output_tokens": 8192,
+            "store": False,
+            "reasoning": {"effort": "low"},
+        },
+    )
+    assert providers["openai"].heads[-1][1]["authorization"] == f"Bearer {KEYS['openai']}"
+
+
 def test_settings_a_model_refuses_are_left_out_from_then_on(providers):
-    good = ROUTES["openai"][CHAT]
-    refusal = (400, {"error": {"param": "reasoning_effort", "message": "Unsupported parameter"}})
-    providers["openai"].routes[CHAT] = lambda body: refusal if "reasoning_effort" in body else good
-    model = _model("openai", tuning={"reasoning_effort": "low"})
+    good = ROUTES["openai"][RESPONSES]
+    refusal = (400, {"error": {"param": "reasoning.effort", "message": "Unsupported parameter"}})
+    providers["openai"].routes[RESPONSES] = lambda body: refusal if "reasoning" in body else good
+    model = _model("openai", tuning={"reasoning": {"effort": "low"}})
     assert _chat(model)[-1] == ("end", "stop")
-    assert ["reasoning_effort" in b for _, b in providers["openai"].asked] == [True, False]
+    assert ["reasoning" in b for _, b in providers["openai"].asked] == [True, False]
     _chat(model)
-    assert ["reasoning_effort" in b for _, b in providers["openai"].asked] == [True, False, False]
+    assert ["reasoning" in b for _, b in providers["openai"].asked] == [True, False, False]
 
 
 def test_a_request_that_is_wrong_either_way_is_sent_twice_at_most(providers):
-    providers["openai"].routes[CHAT] = (400, {"error": {"message": "maximum context length exceeded"}})
-    model = _model("openai", tuning={"reasoning_effort": "low"})
+    providers["openai"].routes[RESPONSES] = (400, {"error": {"message": "maximum context length exceeded"}})
+    model = _model("openai", tuning={"reasoning": {"effort": "low"}})
     with pytest.raises(ChatError, match="too much text"):
         _chat(model)
     assert len(providers["openai"].asked) == 2 and not cloud._untuned
@@ -472,8 +505,34 @@ def test_what_claude_wrote_before_declining_is_dropped(providers):
             ),
             "is overloaded",
         ),
-        ("openai", CHAT, _sse("Run ")[:2], "stopped in the middle"),
-        ("openai", CHAT, _sse("Run ", reason="content_filter"), "stopped the answer"),
+        ("openai", RESPONSES, _answered("Run ")[:6], "stopped in the middle"),
+        (
+            "openai",
+            RESPONSES,
+            _answered("Run ", incomplete_details={"reason": "content_filter"}),
+            "declined to answer",
+        ),
+        (
+            "openai",
+            RESPONSES,
+            _claude({"type": "response.refusal.delta", "delta": "I can't"}, *_events(_answered())),
+            "declined to answer",
+        ),
+        (
+            "openai",
+            RESPONSES,
+            _claude(
+                {"type": "response.failed", "response": {"error": {"code": "server_error", "message": "x"}}}
+            ),
+            "OpenAI",
+        ),
+        ("google", "/v1beta/openai/chat/completions", _sse("Run ")[:2], "stopped in the middle"),
+        (
+            "google",
+            "/v1beta/openai/chat/completions",
+            _sse("Run ", reason="content_filter"),
+            "stopped the answer",
+        ),
         (
             "openrouter",
             "/api/v1/chat/completions",
@@ -690,7 +749,7 @@ def test_a_missing_cloud_model_is_not_replaced(app, providers, fakes):  # noqa: 
 
 def test_a_failed_answer_carries_the_link_that_helps(app, providers):  # noqa: F811
     _save(app, "openai")
-    providers["openai"].routes[CHAT] = (429, {"error": {"code": "insufficient_quota", "message": "x"}})
+    providers["openai"].routes[RESPONSES] = (429, {"error": {"code": "insufficient_quota", "message": "x"}})
     got = _ask(*app, "What next?", model="cloud|openai|gpt-6-luna")
     assert "no credit left" in got[-1]["error"]
     assert got[-1]["link"] == [cloud.provider("openai").billing_url, "Open your OpenAI billing page"]

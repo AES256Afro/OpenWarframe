@@ -14,8 +14,14 @@ What changed in each release, newest first. Releases are on
   for Anthropic (Claude), OpenAI (GPT), Google (Gemini) or OpenRouter. The key is kept in Windows
   Credential Manager or the macOS Keychain, never in the app's files or backups. Nothing goes to a
   cloud model unless you select one, and the page then says what is sent and to whom.
+- **Ask can look things up.** When the facts for a question are not enough, the model can request
+  more from the app before it answers: one item with every source, a list of your items ("which melee
+  weapons do I own but have not mastered?"), or what a mission, planet, bounty or enemy drops. The
+  answer says what was looked up and shows the results. This needs a model that can use tools and a
+  context length of about 12,000 or more.
 - **How to get an item whose relics are all vaulted:** the note now says to crack the ones you have
-  first, instead of only pointing to Prime Resurgence and trading.
+  first, instead of only pointing to Prime Resurgence and trading. It no longer appears for items that
+  missions drop too, such as Kuva.
 - **Narrow browser windows:** the sidebar no longer overlaps the title of the view.
 
 ## 0.33.0
